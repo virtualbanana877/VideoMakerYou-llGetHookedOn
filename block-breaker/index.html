@@ -182,7 +182,7 @@ hr{border:none!important; border-top:2px solid #191919!important;}
           </button>
           <button class="preset" type="button" data-preset="maze" aria-pressed="false">
             <span class="t">迷路通路</span>
-            <span class="d">4〜5回曲がる通路です。奥までが一番長くなります。</span>
+            <span class="d">3〜4回曲がる通路です。奥までが一番長くなります。</span>
             <span class="swatches" aria-hidden="true"><i style="background:#a4c639"></i><i style="background:#9ccc3c"></i><i style="background:#46525e"></i><i style="background:#05070a"></i><i style="background:#ffd83d"></i></span>
           </button>
           <button class="preset" type="button" data-preset="hook" aria-pressed="false">
@@ -248,7 +248,7 @@ hr{border:none!important; border-top:2px solid #191919!important;}
         </div>
 
         <div class="switch-row">
-          <span class="lab">効果音<small>録画には入りません。</small></span>
+          <span class="lab">効果音<small>録画にも入ります。</small></span>
           <span class="switch">
             <input type="checkbox" id="chkSound" aria-label="効果音をオンにする">
           </span>
@@ -296,11 +296,11 @@ hr{border:none!important; border-top:2px solid #191919!important;}
   }
 
   var PRESETS = {
-    zigzag:   { bendsMin: 2, bendsMax: 3, shiftMin: 4, shiftMax: 7,  minUp: 5, maxUp: 9,  topFrac: 0.15, dirMode: 'random' },
-    straight: { bendsMin: 0, bendsMax: 0, shiftMin: 0, shiftMax: 0,  minUp: 5, maxUp: 9,  topFrac: 0.10, dirMode: 'random' },
-    maze:     { bendsMin: 4, bendsMax: 5, shiftMin: 3, shiftMax: 5,  minUp: 4, maxUp: 6,  topFrac: 0.14, dirMode: 'alternate' },
-    hook:     { bendsMin: 2, bendsMax: 2, shiftMin: 5, shiftMax: 7,  minUp: 5, maxUp: 9,  topFrac: 0.12, dirMode: 'hook' },
-    snake:    { bendsMin: 3, bendsMax: 4, shiftMin: 8, shiftMax: 11, minUp: 5, maxUp: 8,  topFrac: 0.13, dirMode: 'alternate' }
+    zigzag:   { bendsMin: 2, bendsMax: 3, shiftMin: 4, shiftMax: 7,  minUp: 4, maxUp: 7,  topFrac: 0.40, dirMode: 'random' },
+    straight: { bendsMin: 0, bendsMax: 0, shiftMin: 0, shiftMax: 0,  minUp: 5, maxUp: 9,  topFrac: 0.32, dirMode: 'random' },
+    maze:     { bendsMin: 3, bendsMax: 4, shiftMin: 3, shiftMax: 5,  minUp: 3, maxUp: 5,  topFrac: 0.42, dirMode: 'alternate' },
+    hook:     { bendsMin: 2, bendsMax: 2, shiftMin: 5, shiftMax: 7,  minUp: 4, maxUp: 7,  topFrac: 0.38, dirMode: 'hook' },
+    snake:    { bendsMin: 3, bendsMax: 4, shiftMin: 8, shiftMax: 11, minUp: 4, maxUp: 6,  topFrac: 0.40, dirMode: 'alternate' }
   };
   var DROP_CHANCE = { low: 0.03, std: 0.07, high: 0.12 };
 
@@ -513,6 +513,35 @@ hr{border:none!important; border-top:2px solid #191919!important;}
         if (!emptySet[topRow * COLS + c]) continue;
         var capIdx = (topRow - 1) * COLS + c;
         if (state.cells[capIdx] === 2) state.cells[capIdx] = 1;
+      }
+    }
+    // chamber at the groove's far end: a small empty room beyond the
+    // breakable cap, so a ball that breaks through stays inside and keeps
+    // carving the field from within instead of falling back down the
+    // groove. The room's floor, walls and ceiling are breakable tile.
+    var gMinT = COLS, gMaxT = -1;
+    for (c = 0; c < COLS; c++){
+      if (emptySet[topRow * COLS + c]){ if (c < gMinT) gMinT = c; if (c > gMaxT) gMaxT = c; }
+    }
+    if (gMaxT >= 0 && topRow >= 3){
+      var gCx = Math.round((gMinT + gMaxT) / 2);
+      var chHalf = 5, chTop = Math.max(0, topRow - 6), chBot = topRow - 2;
+      var c0 = Math.max(0, gCx - chHalf), c1 = Math.min(COLS - 1, gCx + chHalf);
+      for (r = chTop; r <= chBot; r++)
+        for (c = c0; c <= c1; c++) state.cells[r * COLS + c] = 0;
+      // floor (the cap row across the room's width) stays breakable
+      for (c = c0; c <= c1; c++){
+        idx = (topRow - 1) * COLS + c;
+        if (state.cells[idx] === 2) state.cells[idx] = 1;
+      }
+      // ceiling and side walls: steel there would seal the room shut
+      if (chTop > 0) for (c = c0; c <= c1; c++){
+        idx = (chTop - 1) * COLS + c;
+        if (state.cells[idx] === 2) state.cells[idx] = 1;
+      }
+      for (r = chTop; r <= topRow - 1; r++){
+        if (c0 > 0){ idx = r * COLS + c0 - 1; if (state.cells[idx] === 2) state.cells[idx] = 1; }
+        if (c1 < COLS - 1){ idx = r * COLS + c1 + 1; if (state.cells[idx] === 2) state.cells[idx] = 1; }
       }
     }
     // bottom row: a steel line, open only at the passage mouth
