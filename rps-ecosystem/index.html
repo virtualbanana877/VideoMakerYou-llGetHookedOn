@@ -901,12 +901,13 @@ var recording=false, recorder=null, recChunks=[], recUrl=null;
 var btnRec=document.getElementById("btnRec"), recNote=document.getElementById("recNote");
 
 /* ---------- 効果音 ---------- */
-var audioCtx=null, recDest=null, seCount=0;
+var audioCtx=null, recDest=null, recDelay=null, seCount=0;
 function ensureAudio(){
   if(!audioCtx){
     try{
       audioCtx=new (window.AudioContext||window.webkitAudioContext)();
       recDest=audioCtx.createMediaStreamDestination();
+      recDelay=audioCtx.createDelay(1); recDelay.delayTime.value=0.1; recDelay.connect(recDest); var _so=audioCtx.createOscillator(),_sg=audioCtx.createGain(); _sg.gain.value=0; _so.connect(_sg); _sg.connect(recDelay); _so.start();
     }catch(e){}
   }
   if(audioCtx&&audioCtx.state==="suspended") audioCtx.resume();
@@ -920,7 +921,7 @@ function se(freq,dur,vol,type){
     g.gain.setValueAtTime(vol,t);
     g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
     o.connect(g); g.connect(audioCtx.destination);
-    if(recDest) g.connect(recDest);
+    if(recDelay) g.connect(recDelay);
     o.start(t); o.stop(t+dur+0.02);
   }catch(e){}
 }

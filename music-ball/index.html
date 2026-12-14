@@ -5114,13 +5114,14 @@ function firstEvent(){
 }
 
 /* ---------- オーディオ ---------- */
-var AC=null, master=null, recDest=null, noiseBuf=null;
+var AC=null, master=null, recDest=null, recDelay=null, noiseBuf=null;
 function ensureAudio(){
   if(!AC){
     var ACtor=window.AudioContext||window.webkitAudioContext;
     if(!ACtor) return false;
     AC=new ACtor();
     recDest=AC.createMediaStreamDestination();
+    recDelay=AC.createDelay(1); recDelay.delayTime.value=0.1; recDelay.connect(recDest); var _so=AC.createOscillator(),_sg=AC.createGain(); _sg.gain.value=0; _so.connect(_sg); _sg.connect(recDelay); _so.start();
     noiseBuf=AC.createBuffer(1,AC.sampleRate*0.5,AC.sampleRate);
     var d=noiseBuf.getChannelData(0);
     for(var i=0;i<d.length;i++) d[i]=Math.random()*2-1;
@@ -5133,7 +5134,7 @@ function newMaster(){
   master=AC.createGain();
   master.gain.value=cfg.volume/100*0.9;
   master.connect(AC.destination);
-  master.connect(recDest);
+  master.connect(recDelay);
 }
 function playNote(midi,when,durSec,section){
   if(!midi) return;

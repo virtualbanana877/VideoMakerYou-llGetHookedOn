@@ -722,10 +722,10 @@ hr{border:none!important; border-top:2px solid #191919!important;}
       }
 
       /* ---------- sound ---------- */
-      var audioCtx = null, recDest = null, soundOn = true;
+      var audioCtx = null, recDest = null, recDelay = null, soundOn = true;
       function ensureAudio() {
         if (!soundOn) return;
-        if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); recDest = audioCtx.createMediaStreamDestination(); } catch (e) { audioCtx = null; } }
+        if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); recDest = audioCtx.createMediaStreamDestination(); recDelay = audioCtx.createDelay(1); recDelay.delayTime.value = 0.1; recDelay.connect(recDest); var _so=audioCtx.createOscillator(),_sg=audioCtx.createGain(); _sg.gain.value=0; _so.connect(_sg); _sg.connect(recDelay); _so.start(); } catch (e) { audioCtx = null; } }
         if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
       }
       function playPop() {
@@ -736,7 +736,7 @@ hr{border:none!important; border-top:2px solid #191919!important;}
           o.frequency.value = 280 + Math.random() * 320;
           gn.gain.setValueAtTime(0.12, audioCtx.currentTime);
           gn.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.16);
-          o.connect(gn); gn.connect(audioCtx.destination); if (recDest) gn.connect(recDest);
+          o.connect(gn); gn.connect(audioCtx.destination); if (recDelay) gn.connect(recDelay);
           o.start(); o.stop(audioCtx.currentTime + 0.17);
         } catch (e) {}
       }

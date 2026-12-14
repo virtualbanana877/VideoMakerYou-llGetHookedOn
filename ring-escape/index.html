@@ -459,7 +459,7 @@ $('btnRec').addEventListener('click',function(){
   // try to include audio if the context exists
   try{
     if(AC&&masterGain){
-      var dest=AC.createMediaStreamDestination(); masterGain.connect(dest);
+      var dest=AC.createMediaStreamDestination(); var dly=AC.createDelay(1); dly.delayTime.value=0.1; masterGain.connect(dly); dly.connect(dest); var _so=AC.createOscillator(),_sg=AC.createGain(); _sg.gain.value=0; _so.connect(_sg); _sg.connect(dly); _so.start();
       dest.stream.getAudioTracks().forEach(function(tr){stream.addTrack(tr);});
     }
   }catch(e){}
