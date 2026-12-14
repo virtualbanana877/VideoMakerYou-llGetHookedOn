@@ -306,8 +306,8 @@
         }
 
         /* ---------- ブロック崩し プレビュー ----------
-           本体どおり黄緑の細かいブロック面。灰色の縁取りに囲まれた通路と
-           内側の空洞で黄色い玉が増えて崩し、下では自動バーが玉を跳ね返す。 */
+           本体どおり黄緑の細かいブロック面。灰色の壊れないタイルは
+           通路の両縁と面の下辺だけ。空洞の輪郭は灰色で囲まない。 */
         (function(){
           var cv = document.getElementById('cv-block'); if(!cv) return;
           var ctx = cv.getContext('2d'); var W = cv.width, H = cv.height;
@@ -335,11 +335,19 @@
           for(var r=0;r<rows;r++){ grid.push([]); shade.push([]);
             for(var c=0;c<cols;c++){ grid[r].push(eaten(c,r) ? 0 : 1); shade[r].push(hash(c*3,r*7)); }
           }
+          // 灰色は通路の両縁と下辺だけ。空洞に接した黄緑はそのまま残す。
           for(var r2=0;r2<rows;r2++) for(var c2=0;c2<cols;c2++){
             if(grid[r2][c2] !== 1) continue;
-            var near = (c2>0 && grid[r2][c2-1]===0) || (c2<cols-1 && grid[r2][c2+1]===0) ||
-                       (r2>0 && grid[r2-1][c2]===0) || (r2<rows-1 && grid[r2+1][c2]===0);
-            if(near || c2===0 || c2===cols-1) grid[r2][c2] = 2; // 灰色の縁取り
+            if(r2 === rows-1){ grid[r2][c2] = 2; continue; }
+            if(r2 < 16) continue;
+            var pc2 = 13 + Math.round(Math.sin(r2*0.55)*2.4);
+            var besidePath = (c2 === pc2-2 || c2 === pc2+1);
+            var outward = c2 < pc2 ? c2-1 : c2+1;
+            // 周りも黄緑で埋まっている所だけを縁取りにして、空洞内に浮かせない。
+            if(besidePath && grid[r2+1][c2] === 1 &&
+               outward >= 0 && outward < cols && grid[r2][outward] === 1){
+              grid[r2][c2] = 2;
+            }
           }
           var balls = [], sparks = [];
           for(var i=0;i<16;i++){
