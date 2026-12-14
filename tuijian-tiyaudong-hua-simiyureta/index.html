@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>つい見ちゃう動画シミュレーター</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Noto+Sans+JP:wght@400;500;700&family=IBM+Plex+Mono:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+      button, [role="button"], select, summary, a.btn, a.card-link { min-height: 2.75rem; }
+      * { box-sizing: border-box; }
+      :root{
+        --bg:#f4f6f8; --surface:#ffffff; --surface2:#eef1f4; --ink:#16202b; --muted:#5b6b7a;
+        --line:#d9e0e7; --accent:#0e7a5f; --accent-ink:#ffffff;
+        --blue:#2f7fe0; --teal:#0ea47a; --orange:#e86a2c; --pink:#d94f70; --purple:#7c5cd6;
+        --shadow:0 10px 28px rgba(22,32,43,.10);
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#0d141b; --surface:#16212c; --surface2:#1d2b39; --ink:#eef4f8; --muted:#9db0c0;
+          --line:#2b3c4c; --accent:#2fbf9a; --accent-ink:#08130f;
+          --shadow:0 12px 30px rgba(0,0,0,.35);
+        }
+      }
+      html{ scroll-behavior:smooth; }
+      body{ margin:0; background:var(--bg); color:var(--ink);
+        font-family:"Noto Sans JP", system-ui, sans-serif; line-height:1.65; }
+      .wrap{ max-width:1060px; margin:0 auto; padding:0 18px 56px; }
+      h1,h2,h3{ font-family:"M PLUS Rounded 1c","Noto Sans JP",sans-serif; line-height:1.3; margin:0; }
+      .mono{ font-family:"IBM Plex Mono", monospace; }
+
+      /* ---------- hero ---------- */
+      .hero{ padding:38px 0 8px; }
+      .hero .kicker{ display:inline-flex; align-items:center; gap:8px; font-size:.82rem; font-weight:700;
+        color:var(--accent); letter-spacing:.06em; }
+      .hero .kicker::before{ content:""; width:26px; height:3px; border-radius:2px; background:var(--accent); }
+      .hero h1{ font-size:clamp(1.9rem, 6vw, 3rem); font-weight:800; margin:10px 0 12px; }
+      .hero h1 .hl{ color:var(--accent); }
+      .hero p.lead{ font-size:1.02rem; color:var(--muted); max-width:640px; margin:0 0 18px; }
+      .hero p.lead strong{ color:var(--ink); }
+      .common{ display:flex; flex-wrap:wrap; gap:8px; margin:0 0 6px; padding:0; list-style:none; }
+      .common li{ background:var(--surface); border:1px solid var(--line); border-radius:999px;
+        padding:6px 14px; font-size:.85rem; font-weight:700; display:inline-flex; align-items:center; gap:7px; }
+      .common .dot{ width:8px; height:8px; border-radius:50%; background:var(--accent); flex:none; }
+
+      /* ---------- cards ---------- */
+      .grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin-top:26px; }
+      @media (max-width:900px){ .grid{ grid-template-columns:1fr; } }
+      .card{ background:var(--surface); border:1px solid var(--line); border-radius:18px; overflow:hidden;
+        box-shadow:var(--shadow); display:flex; flex-direction:column; }
+      .stage{ position:relative; aspect-ratio:9/11; background:#0b1220; overflow:hidden; }
+      .stage canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+      .stage .badge{ position:absolute; top:10px; left:10px; z-index:2; color:#fff; font-size:.72rem; font-weight:700;
+        background:rgba(5,10,18,.72); border:1px solid rgba(255,255,255,.25); padding:4px 10px; border-radius:999px;
+        letter-spacing:.05em; }
+      .stage .rank{ position:absolute; top:10px; right:10px; z-index:2; color:#0b1220; font-size:.72rem; font-weight:800;
+        background:#ffd94d; padding:4px 10px; border-radius:999px; }
+      .card-body{ padding:18px 18px 20px; display:flex; flex-direction:column; gap:10px; flex:1; }
+      .card-body h2{ font-size:1.28rem; font-weight:800; }
+      .card-body .hook{ font-weight:700; font-size:.95rem; margin:0; }
+      .card-body .desc{ color:var(--muted); font-size:.9rem; margin:0; flex:1; }
+      .tags{ display:flex; flex-wrap:wrap; gap:6px; list-style:none; margin:2px 0 4px; padding:0; }
+      .tags li{ font-size:.74rem; font-weight:700; background:var(--surface2); border:1px solid var(--line);
+        color:var(--muted); border-radius:6px; padding:3px 8px; }
+      a.btn{ display:flex; align-items:center; justify-content:center; gap:8px; text-decoration:none;
+        font-weight:800; font-size:1rem; border-radius:12px; padding:12px 16px; color:#fff; }
+      a.btn .arrow{ transition:transform .15s ease; }
+      a.btn:hover .arrow, a.btn:focus-visible .arrow{ transform:translateX(4px); }
+      a.btn:focus-visible{ outline:3px solid var(--accent); outline-offset:2px; }
+      .btn-block{ background:var(--blue); }
+      .btn-ring{ background:var(--teal); }
+      .btn-tower{ background:var(--orange); }
+      .btn-janken{ background:var(--purple); }
+      .btn-paint{ background:var(--pink); }
+      .btn-battle{ background:#c93a3a; }
+      .btn-music{ background:#a86e0a; }
+
+      /* ---------- how it works ---------- */
+      .how{ margin-top:44px; background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:24px; }
+      .how h2{ font-size:1.25rem; font-weight:800; margin-bottom:6px; }
+      .how > p{ color:var(--muted); font-size:.92rem; margin:0 0 18px; }
+      .steps{ display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+      @media (max-width:760px){ .steps{ grid-template-columns:1fr; } }
+      .step{ background:var(--surface2); border-radius:12px; padding:16px; }
+      .step .num{ font-family:"IBM Plex Mono",monospace; font-weight:700; font-size:.8rem; color:var(--accent);
+        display:block; margin-bottom:6px; }
+      .step h3{ font-size:1rem; margin-bottom:4px; }
+      .step p{ margin:0; font-size:.87rem; color:var(--muted); }
+
+      /* ---------- research ---------- */
+      .research{ margin-top:44px; display:flex; flex-wrap:wrap; align-items:center; gap:12px 18px;
+        background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:18px 20px; }
+      .research p{ margin:0; font-size:.92rem; flex:1 1 320px; }
+      .research p strong{ display:block; font-family:"M PLUS Rounded 1c",sans-serif; font-size:1rem; }
+      a.btn-ghost{ display:inline-flex; align-items:center; justify-content:center; gap:8px; text-decoration:none;
+        font-weight:800; border:2px solid var(--accent); color:var(--accent); border-radius:12px; padding:10px 18px; }
+      a.btn-ghost:focus-visible{ outline:3px solid var(--accent); outline-offset:2px; }
+      footer{ margin-top:44px; color:var(--muted); font-size:.82rem; text-align:center; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="hero">
+        <span class="kicker">物理シミュレーション動画メーカー集</span>
+        <h1>つい見ちゃう動画<br><span class="hl">シミュレーター</span></h1>
+        <p class="lead">玉が跳ねたり増えたりする動画を作るためのメーカー集です。好きなものを選んで、触ってみてください。</p>
+        <ul class="common">
+          <li><span class="dot"></span>縦 9:16 ステージ</li>
+          <li><span class="dot"></span>録画して WebM 保存</li>
+          <li><span class="dot"></span>シードで再現</li>
+          <li><span class="dot"></span>無料・登録不要</li>
+        </ul>
+      </header>
+
+      <main>
+        <div class="grid">
+          <!-- ブロック崩し -->
+          <article class="card">
+            <div class="stage">
+              <span class="badge">内側から掘れる</span>
+              <canvas id="cv-block" width="360" height="440" aria-label="ブロック崩しのプレビュー：びっしり詰まったブロックの海に、狭い入口から入った玉が空洞を掘り広げている様子" role="img"></canvas>
+            </div>
+            <div class="card-body">
+              <h2>ブロック崩しメーカー</h2>
+              <p class="hook">最初は全然崩れない。でも一度パターンに入ると、雪崩みたいに崩れる。</p>
+              <p class="desc">ブロックで埋まった中を、玉が内側から掘り進みます。アイテムを拾うと玉が増えて、後半は一気に崩れます。</p>
+              <ul class="tags">
+                <li>ステージ自動生成</li><li>シード再現</li><li>自動バー</li><li>アイテムで増殖</li>
+              </ul>
+              <a class="btn btn-block" href="../burotukubeng-simeka/">ブロック崩しを開く <span class="arrow" aria-hidden="true">→</span></a>
+            </div>
+          </article>
+
+          <!-- リング脱出 -->
+          <article class="card">
+            <div class="stage">
+              <span class="badge">1枚ずつ抜ける</span>
+              <canvas id="cv-ring" width="360" height="440" aria-label="リング脱出のプレビュー：回転する隙間を持つ同心リングの中を、小さな玉が跳ね回っている様子" role="img"></canvas>
+            </div>
+            <div class="card-body">
+              <h2>リング脱出メーカー</h2>
+              <p class="hook">抜けそうで抜けない。その「あと1枚」が延々と続く。</p>
+              <p class="desc">回転するリングの隙間から、玉が1枚ずつ抜けていきます。残りの枚数はカウンターで表示されます。</p>
+              <ul class="tags">
+                <li>最大48枚</li><li>こもり音風プリセット</li><li>残りカウンター</li><li>シード再現</li>
+              </ul>
+              <a class="btn btn-ring" href="../ringutuo-chu-meka/">リング脱出を開く <span class="arrow" aria-hidden="true">→</span></a>
+            </div>
+          </article>
+
+          <!-- 指数タワー対決 -->
+          <article class="card">
+            <div class="stage">
+              <span class="badge">増え方の対決</span>
+              <canvas id="cv-tower" width="360" height="440" aria-label="指数タワー対決のプレビュー：左右2本のタワーの中で玉が跳ね回り、段を割りながら増えていく様子" role="img"></canvas>
+            </div>
+            <div class="card-body">
+              <h2>指数タワー対決メーカー</h2>
+              <p class="hook">地味に跳ねてるだけに見えて、気づくと桁が跳ね上がっている。</p>
+              <p class="desc">左右のタワーで玉が増えていく対決です。倍率や玉の数は、左右別々に変えられます。</p>
+              <ul class="tags">
+                <li>倍率 ×1〜×10</li><li>対数グラフ</li><li>プリセット4種</li><li>左右カスタム</li>
+              </ul>
+              <a class="btn btn-tower" href="../zhi-shu-tawadui-jue-meka/">指数タワー対決を開く <span class="arrow" aria-hidden="true">→</span></a>
+            </div>
+          </article>
+
+          <!-- じゃんけん生態系 -->
+          <article class="card">
+            <div class="stage">
+              <span class="badge">触れると変わる</span>
+              <canvas id="cv-janken" width="360" height="440" aria-label="じゃんけん生態系のプレビュー：グー・チョキ・パーが動き回り、ぶつかるたびに負けた側が勝った側に変わっていく様子" role="img"></canvas>
+            </div>
+            <div class="card-body">
+              <h2>じゃんけん生態系メーカー</h2>
+              <p class="hook">一種が圧倒したと思ったら、その天敵が逆襲して波が起きる。</p>
+              <p class="desc">グー・チョキ・パーがぶつかり、負けた側が勝った側に変わります。勢力の割合はグラフで表示されます。</p>
+              <ul class="tags">
+                <li>勢力カウンター</li><li>推移グラフ</li><li>突然変異で復活</li><li>シード再現</li>
+              </ul>
+              <a class="btn btn-janken" href="../ziyankensheng-tai-xi-meka/">じゃんけん生態系を開く <span class="arrow" aria-hidden="true">→</span></a>
+            </div>
+          </article>
+
+          <!-- 陣取りペイント -->
+          <article class="card">
+            <div class="stage">
+              <span class="badge">塗り合う陣地</span>
+              <canvas id="cv-paint" width="360" height="440" aria-label="陣取りペイントのプレビュー：二色の玉が跳ね回り、通ったマスを自分の色に塗り替え合っている様子" role="img"></canvas>
+            </div>
+            <div class="card-body">
+              <h2>陣取りペイントメーカー</h2>
+              <p class="hook">拮抗してるのに、最後のひと塗りで一気に逆転する。</p>
+              <p class="desc">二色の玉が盤面を塗り合います。塗れた面積の割合で勝敗が決まります。</p>
+              <ul class="tags">
+                <li>2色対決</li><li>面積％カウンター</li><li>上塗りで逆転</li><li>シード再現</li>
+              </ul>
+              <a class="btn btn-paint" href="../zhen-qu-ripeintomeka/">陣取りペイントを開く <span class="arrow" aria-hidden="true">→</span></a>
+            </div>
+          </article>
+
+          <!-- ボールバトル -->
+          <article class="card">
+            <div class="stage">
+              <span class="badge">ぶつかって削り合う</span>
+              <canvas id="cv-battle" width="360" height="440" aria-label="ボールバトルのプレビュー：アリーナの中で色の違う玉同士がぶつかり合い、頭上のHPバーが削れていく様子" role="img"></canvas>
+            </div>
+            <div class="card-body">
+              <h2>ボールバトルメーカー</h2>
+              <p class="hook">削り合いが拮抗して、最後の一撃で決まる。</p>
+              <p class="desc">玉同士がぶつかるとHPが減ります。最後まで残った玉の勝ちです。</p>
+              <ul class="tags">
+                <li>HPバー</li><li>最後の1個が勝ち</li><li>削り合い</li><li>対決型</li>
+              </ul>
+              <a class="btn btn-battle" href="../borubatorumeka/">ボールバトルを開く <span class="arrow" aria-hidden="true">→</span></a>
+            </div>
+          </article>
+
+          <!-- 音楽ボール -->
+          <article class="card">
+            <div class="stage">
+              <span class="badge">ぶつかると鳴る</span>
+              <canvas id="cv-music" width="360" height="440" aria-label="音楽ボールのプレビュー：玉が物体にぶつかりながら進み、ぶつかるたびに光っている様子" role="img"></canvas>
+            </div>
+            <div class="card-body">
+              <h2>音楽ボールメーカー</h2>
+              <p class="hook">ぶつかるたびに音が一つ。短い曲が流れます。</p>
+              <p class="desc">ガラス玉が物体にぶつかりながら落ちていきます。ぶつかるたびに音が鳴り、曲が組み上がります。</p>
+              <ul class="tags">
+                <li>ガラス玉</li><li>衝突で発音</li><li>曲・速さ・音色</li><li>ループ再生</li>
+              </ul>
+              <a class="btn btn-music" href="../yin-le-borumeka/">音楽ボールを開く <span class="arrow" aria-hidden="true">→</span></a>
+            </div>
+          </article>
+        </div>
+
+        <section class="how" aria-labelledby="how-h">
+          <h2 id="how-h">作り方</h2>
+          <p>どのメーカーも使い方は同じです。</p>
+          <div class="steps">
+            <div class="step">
+              <span class="num">STEP 1</span>
+              <h3>設定する</h3>
+              <p>プリセットを選ぶか、数や速さを調整します。</p>
+            </div>
+            <div class="step">
+              <span class="num">STEP 2</span>
+              <h3>再生して眺める</h3>
+              <p>再生すると自動で進みます。気に入らなければシードを変えてみてください。</p>
+            </div>
+            <div class="step">
+              <span class="num">STEP 3</span>
+              <h3>録画して保存</h3>
+              <p>録画ボタンでWebMとして保存できます。</p>
+            </div>
+          </div>
+        </section>
+
+      </main>
+
+      <footer>ブラウザだけで動きます。録画した動画は端末に保存されます。</footer>
+    </div>
+
+    <script>
+      (function(){
+        var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        /* ---------- ブロック崩し プレビュー ----------
+           びっしり詰まったタイルの海、下辺中央の細い入口、
+           内側に丸い空洞が掘れ、その中で玉が暴れる。 */
+        (function(){
+          var cv = document.getElementById('cv-block'); if(!cv) return;
+          var ctx = cv.getContext('2d'); var W = cv.width, H = cv.height;
+          var cols = 30, tw = W/cols, top = 26, rows = 17, th = 13;
+          var seaH = rows*th;
+          var entranceCol = 14, entranceW = 2; // 細い縦の入口
+          var cx = W*0.46, cy = top + seaH*0.42, cr = 52; // 空洞
+          var steel = {};
+          [[5,3],[22,5],[9,12],[26,13],[3,15],[18,2],[13,8]].forEach(function(p){ steel[p[0]+','+p[1]] = true; });
+          var balls = [];
+          for(var i=0;i<5;i++){ balls.push({x:cx+(Math.random()-0.5)*40, y:cy+(Math.random()-0.5)*40,
+            vx:(Math.random()<0.5?-1:1)*(1.4+Math.random()), vy:(Math.random()<0.5?-1:1)*(1.4+Math.random())}); }
+          var loose = {x:W*0.5, y:H-90, vx:1.8, vy:-2.2};
+          var paddleX = W/2;
+          function inCavity(x,y){ var dx=x-cx, dy=y-cy; return dx*dx+dy*dy < cr*cr; }
+          function isOpen(c,r){
+            if(r===rows-1 && c>=entranceCol && c<entranceCol+entranceW) return true; // 下辺の入口
+            var x=(c+0.5)*tw, y=top+(r+0.5)*th;
+            return inCavity(x,y);
+          }
+          function draw(){
+            ctx.fillStyle = '#0b1220'; ctx.fillRect(0,0,W,H);
+            for(var r=0;r<rows;r++) for(var c=0;c<cols;c++){
+              if(isOpen(c,r)) continue;
+              var key=c+','+r;
+              if(steel[key]){ ctx.fillStyle='#8d99a8'; }
+              else { ctx.fillStyle = 'hsl(' + (212 + ((c*7+r*13)%14)) + ',72%,' + (46+((c+r)%3)*4) + '%)'; }
+              ctx.fillRect(c*tw+0.5, top+r*th+0.5, tw-1, th-1);
+            }
+            // 入口の縦穴
+            ctx.fillStyle = '#0b1220';
+            ctx.fillRect(entranceCol*tw, top+seaH, entranceW*tw, 44);
+            ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1;
+            ctx.strokeRect(entranceCol*tw+0.5, top+seaH, entranceW*tw, 44);
+            // 空洞の中の玉
+            ctx.fillStyle = '#ffffff';
+            balls.forEach(function(b){ ctx.beginPath(); ctx.arc(b.x,b.y,3,0,7); ctx.fill(); });
+            // 下の空間の玉と自動バー
+            ctx.fillStyle = '#8be04e';
+            ctx.beginPath(); ctx.arc(loose.x, loose.y, 5, 0, 7); ctx.fill();
+            ctx.fillStyle = '#ff7847';
+            ctx.fillRect(paddleX-34, H-42, 68, 7);
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(paddleX, H-46, 2.5, 0, 7); ctx.fill();
+          }
+          function step(){
+            balls.forEach(function(b){
+              b.x+=b.vx; b.y+=b.vy;
+              var dx=b.x-cx, dy=b.y-cy, d=Math.sqrt(dx*dx+dy*dy);
+              if(d > cr-4){ var nx=dx/d, ny=dy/d; var dot=b.vx*nx+b.vy*ny;
+                b.vx-=2*dot*nx; b.vy-=2*dot*ny; b.x=cx+nx*(cr-5); b.y=cy+ny*(cr-5); }
+            });
+            loose.x+=loose.vx; loose.y+=loose.vy;
+            if(loose.x<8||loose.x>W-8) loose.vx*=-1;
+            if(loose.y<top+seaH+50) loose.vy=Math.abs(loose.vy);
+            if(loose.y>H-52){ loose.vy=-Math.abs(loose.vy); loose.y=H-52; }
+            paddleX += (loose.x-paddleX)*0.12;
+            draw();
+          }
+          draw();
+          if(!reduced){ setInterval(step, 33); }
+        })();
+
+        /* ---------- リング脱出 プレビュー ----------
+           回転する隙間を持つ同心リングと、小さい玉。 */
+        (function(){
+          var cv = document.getElementById('cv-ring'); if(!cv) return;
+          var ctx = cv.getContext('2d'); var W = cv.width, H = cv.height;
+          var cx = W/2, cy = H/2, rings = [];
+          var cols = ['#39d0ff','#3ee6a8','#ffd94d','#ff9a5c','#ff6b9a','#b18cff'];
+          for(var i=0;i<7;i++){ rings.push({ r: 26+i*22, gap: Math.random()*6.28, gapSize: 1.05,
+            sp: (i%2? -1:1)*(0.006+0.002*i), col: cols[i%cols.length] }); }
+          var ball = { x: cx+8, y: cy, vx: 2.0, vy: 1.4 };
+          function draw(){
+            ctx.fillStyle = '#0b1220'; ctx.fillRect(0,0,W,H);
+            rings.forEach(function(rg){
+              ctx.strokeStyle = rg.col; ctx.lineWidth = 4;
+              ctx.beginPath();
+              ctx.arc(cx, cy, rg.r, rg.gap + rg.gapSize/2, rg.gap + 6.283 - rg.gapSize/2);
+              ctx.stroke();
+            });
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(ball.x, ball.y, 4, 0, 7); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,.85)';
+            ctx.font = '700 15px "IBM Plex Mono", monospace'; ctx.textAlign = 'center';
+            ctx.fillText('RINGS LEFT 7', cx, 30);
+          }
+          function step(){
+            rings.forEach(function(rg){ rg.gap += rg.sp; });
+            ball.x+=ball.vx; ball.y+=ball.vy;
+            var dx=ball.x-cx, dy=ball.y-cy, d=Math.sqrt(dx*dx+dy*dy);
+            var inner = rings[1].r;
+            if(d > inner-5){ var nx=dx/d, ny=dy/d, dot=ball.vx*nx+ball.vy*ny;
+              ball.vx-=2*dot*nx; ball.vy-=2*dot*ny; ball.x=cx+nx*(inner-6); ball.y=cy+ny*(inner-6); }
+            draw();
+          }
+          draw();
+          if(!reduced){ setInterval(step, 33); }
+        })();
+
+        /* ---------- 指数タワー プレビュー ----------
+           左右2本のタワー、段の中で玉が跳ね回る。 */
+        (function(){
+          var cv = document.getElementById('cv-tower'); if(!cv) return;
+          var ctx = cv.getContext('2d'); var W = cv.width, H = cv.height;
+          var towers = [
+            { x: 28, w: 140, col: '#ff9a3c', floors: 9, balls: [] },
+            { x: W-168, w: 140, col: '#ff5c7a', floors: 9, balls: [] }
+          ];
+          var top = 56, fh = (H-top-24)/9;
+          towers.forEach(function(t, ti){
+            var n = ti===0 ? 2 : 4;
+            for(var i=0;i<n;i++){ t.balls.push({ x: t.x+20+Math.random()*(t.w-40),
+              y: top+fh*3+Math.random()*fh*2, vx:(Math.random()<0.5?-1:1)*1.6, vy: 1.8+Math.random() }); }
+          });
+          function draw(){
+            ctx.fillStyle = '#0b1220'; ctx.fillRect(0,0,W,H);
+            ctx.font = '700 14px "IBM Plex Mono", monospace'; ctx.textAlign = 'center';
+            towers.forEach(function(t){
+              for(var f=0; f<t.floors; f++){
+                var y = top+f*fh;
+                ctx.fillStyle = t.col; ctx.globalAlpha = f<3 ? 0.28 : 0.9;
+                ctx.fillRect(t.x, y, t.w, 4);
+              }
+              ctx.globalAlpha = 1;
+              ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1;
+              ctx.strokeRect(t.x, top, t.w, t.floors*fh);
+              ctx.fillStyle = '#ffffff';
+              t.balls.forEach(function(b){ ctx.beginPath(); ctx.arc(b.x,b.y,3.4,0,7); ctx.fill(); });
+            });
+            ctx.fillStyle = '#ff9a3c'; ctx.fillText('×2', towers[0].x+towers[0].w/2, top+22);
+            ctx.fillStyle = '#ff5c7a'; ctx.fillText('+100', towers[1].x+towers[1].w/2, top+22);
+            ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = '700 13px "IBM Plex Mono", monospace';
+            ctx.fillText('VS', W/2, H/2);
+          }
+          function step(){
+            towers.forEach(function(t){
+              t.balls.forEach(function(b){
+                b.x+=b.vx; b.y+=b.vy;
+                if(b.x<t.x+5||b.x>t.x+t.w-5) b.vx*=-1;
+                if(b.y<top+6) b.vy=Math.abs(b.vy);
+                if(b.y>top+t.floors*fh-5) b.vy=-Math.abs(b.vy);
+              });
+            });
+            draw();
+          }
+          draw();
+          if(!reduced){ setInterval(step, 33); }
+        })();
+
+        /* ---------- じゃんけん生態系 プレビュー ----------
+           グー・チョキ・パーが動き回り、ぶつかると負けた側が変わる。 */
+        (function(){
+          var cv = document.getElementById('cv-janken'); if(!cv) return;
+          var ctx = cv.getContext('2d'); var W = cv.width, H = cv.height;
+          var icons = ['✊','✌️','✋'];
+          var cols = ['#ff9a3c','#3ee6a8','#39d0ff'];
+          var names = ['グー','チョキ','パー'];
+          var top = 52, ps = [];
+          function spawn(){
+            ps = [];
+            for(var i=0;i<36;i++){
+              var a = Math.random()*6.283, sp = 1.1+Math.random()*1.1;
+              ps.push({ x: 24+Math.random()*(W-48), y: top+24+Math.random()*(H-top-48),
+                vx: Math.cos(a)*sp, vy: Math.sin(a)*sp, t: i%3, cool: 0 });
+            }
+          }
+          function beats(a,b){ return (a-b+3)%3 === 2; } // グー>チョキ>パー>グー
+          function counts(){
+            var c = [0,0,0]; ps.forEach(function(p){ c[p.t]++; }); return c;
+          }
+          function draw(){
+            ctx.fillStyle = '#0b1220'; ctx.fillRect(0,0,W,H);
+            var c = counts();
+            ctx.font = '700 14px "IBM Plex Mono", monospace'; ctx.textAlign = 'center';
+            for(var i=0;i<3;i++){
+              ctx.fillStyle = cols[i];
+              ctx.fillText(names[i] + ' ' + c[i], W*(i*2+1)/6, 30);
+            }
+            // 勢力バー
+            var x = 16, bw = W-32;
+            for(var j=0;j<3;j++){
+              var w = bw*c[j]/ps.length;
+              ctx.fillStyle = cols[j]; ctx.fillRect(x, 38, w, 5); x += w;
+            }
+            ps.forEach(function(p){
+              ctx.fillStyle = cols[p.t]; ctx.globalAlpha = 0.22;
+              ctx.beginPath(); ctx.arc(p.x, p.y, 13, 0, 7); ctx.fill();
+              ctx.globalAlpha = 1;
+              ctx.font = '19px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              ctx.fillText(icons[p.t], p.x, p.y+1);
+            });
+            ctx.textBaseline = 'alphabetic';
+          }
+          function step(){
+            ps.forEach(function(p){
+              p.x += p.vx; p.y += p.vy;
+              if(p.x<16||p.x>W-16) p.vx *= -1;
+              if(p.y<top+14||p.y>H-16) p.vy *= -1;
+              p.x = Math.max(16, Math.min(W-16, p.x));
+              p.y = Math.max(top+14, Math.min(H-16, p.y));
+              if(p.cool>0) p.cool--;
+            });
+            for(var i=0;i<ps.length;i++) for(var j=i+1;j<ps.length;j++){
+              var a = ps[i], b = ps[j];
+              if(a.t === b.t) continue;
+              var dx = a.x-b.x, dy = a.y-b.y;
+              if(dx*dx+dy*dy < 26*26){
+                if(beats(a.t,b.t) && b.cool===0){ b.t = a.t; b.cool = 45; }
+                else if(beats(b.t,a.t) && a.cool===0){ a.t = b.t; a.cool = 45; }
+              }
+            }
+            var c = counts();
+            if(c[0]===0 || c[1]===0 || c[2]===0){
+              // プレビューが止まらないよう、絶滅した勢力を少しだけ復活させる
+              for(var k=0;k<3;k++) if(c[k]===0){
+                for(var n=0;n<3;n++){
+                  var p = ps[Math.floor(Math.random()*ps.length)];
+                  p.t = k; p.cool = 60;
+                }
+              }
+            }
+            draw();
+          }
+          spawn(); draw();
+          if(!reduced){ setInterval(step, 33); }
+        })();
+
+        /* ---------- 陣取りペイント プレビュー ----------
+           二色の玉が跳ね回り、通ったマスを自分の色に塗り替える。 */
+        (function(){
+          var cv = document.getElementById('cv-paint'); if(!cv) return;
+          var ctx = cv.getContext('2d'); var W = cv.width, H = cv.height;
+          var cols = 20, rows = 23, cell = 16;
+          var ox = (W-cols*cell)/2, oy = 52;
+          var paintCols = ['#2f7fe0','#ff5c7a'];
+          var grid = [], balls = [], frame = 0;
+          function reset(){
+            grid = [];
+            for(var r=0;r<rows;r++){ grid.push([]);
+              for(var c=0;c<cols;c++) grid[r].push(c<cols/2 ? 0 : 1);
+            }
+            balls = [
+              { x: ox+50, y: oy+70, vx: 2.6, vy: 2.0, t: 0 },
+              { x: W-ox-50, y: oy+rows*cell-70, vx: -2.4, vy: -2.2, t: 1 }
+            ];
+            frame = 0;
+          }
+          function paint(b){
+            var c0 = Math.floor((b.x-ox)/cell), r0 = Math.floor((b.y-oy)/cell);
+            for(var r=r0-1;r<=r0+1;r++) for(var c=c0-1;c<=c0+1;c++){
+              if(r<0||r>=rows||c<0||c>=cols) continue;
+              var cx = ox+(c+0.5)*cell, cy = oy+(r+0.5)*cell;
+              var dx = cx-b.x, dy = cy-b.y;
+              if(dx*dx+dy*dy < 17*17) grid[r][c] = b.t;
+            }
+          }
+          function draw(){
+            ctx.fillStyle = '#0b1220'; ctx.fillRect(0,0,W,H);
+            var counts = [0,0];
+            for(var r=0;r<rows;r++) for(var c=0;c<cols;c++){
+              counts[grid[r][c]]++;
+              ctx.fillStyle = paintCols[grid[r][c]]; ctx.globalAlpha = 0.78;
+              ctx.fillRect(ox+c*cell+0.5, oy+r*cell+0.5, cell-1, cell-1);
+            }
+            ctx.globalAlpha = 1;
+            var total = cols*rows;
+            var p0 = Math.round(counts[0]/total*100), p1 = 100-p0;
+            ctx.font = '700 17px "IBM Plex Mono", monospace';
+            ctx.textAlign = 'left'; ctx.fillStyle = paintCols[0];
+            ctx.fillText(p0 + '%', ox, 34);
+            ctx.textAlign = 'right'; ctx.fillStyle = paintCols[1];
+            ctx.fillText(p1 + '%', W-ox, 34);
+            // 割合バー
+            ctx.fillStyle = paintCols[0];
+            ctx.fillRect(ox, 40, cols*cell*counts[0]/total, 5);
+            ctx.fillStyle = paintCols[1];
+            ctx.fillRect(ox+cols*cell*counts[0]/total, 40, cols*cell*counts[1]/total, 5);
+            balls.forEach(function(b){
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath(); ctx.arc(b.x, b.y, 8, 0, 7); ctx.fill();
+              ctx.fillStyle = paintCols[b.t];
+              ctx.beginPath(); ctx.arc(b.x, b.y, 5.5, 0, 7); ctx.fill();
+            });
+          }
+          function step(){
+            balls.forEach(function(b){
+              b.x += b.vx; b.y += b.vy;
+              if(b.x<ox+8||b.x>ox+cols*cell-8) b.vx *= -1;
+              if(b.y<oy+8||b.y>oy+rows*cell-8) b.vy *= -1;
+              paint(b);
+            });
+            frame++;
+            if(frame > 1100) reset();
+            draw();
+          }
+          reset(); draw();
+          if(!reduced){ setInterval(step, 33); }
+        })();
+
+        /* ---------- ボールバトル プレビュー ----------
+           アリーナで玉同士がぶつかり、頭上のHPバーが削れる。 */
+        (function(){
+          var cv = document.getElementById('cv-battle'); if(!cv) return;
+          var ctx = cv.getContext('2d'); var W = cv.width, H = cv.height;
+          var cols = ['#ff5c5c','#ffb03c','#3ee6a8','#39d0ff','#b18cff','#ff6b9a'];
+          var ax = 18, ay = 56, aw = W-36, ah = H-ay-20;
+          var balls = [], sparks = [], frame = 0;
+          function spawn(){
+            balls = []; sparks = []; frame = 0;
+            for(var i=0;i<6;i++){
+              var a = Math.random()*6.283, sp = 1.9+Math.random()*1.1;
+              balls.push({
+                x: ax+44+Math.random()*(aw-88), y: ay+44+Math.random()*(ah-88),
+                vx: Math.cos(a)*sp, vy: Math.sin(a)*sp,
+                r: 15, hp: 100, maxHp: 100, col: cols[i], cool: 0, flash: 0
+              });
+            }
+          }
+          function burst(b){
+            for(var i=0;i<16;i++){
+              var a = Math.random()*6.283, sp = 1+Math.random()*2.6;
+              sparks.push({ x:b.x, y:b.y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp,
+                life: 22+Math.random()*14, col: b.col });
+            }
+          }
+          function draw(){
+            ctx.fillStyle = '#0b1220'; ctx.fillRect(0,0,W,H);
+            ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 2;
+            ctx.strokeRect(ax, ay, aw, ah);
+            ctx.fillStyle = 'rgba(255,255,255,.85)';
+            ctx.font = '700 15px "IBM Plex Mono", monospace'; ctx.textAlign = 'center';
+            ctx.fillText('ALIVE ' + balls.length, W/2, 34);
+            balls.forEach(function(b){
+              // HPバー
+              var bw = 38, bx = b.x-bw/2, by = b.y-b.r-13;
+              ctx.fillStyle = 'rgba(255,255,255,.18)';
+              ctx.fillRect(bx, by, bw, 5);
+              ctx.fillStyle = b.hp > 35 ? '#3ee6a8' : '#ff5c5c';
+              ctx.fillRect(bx, by, bw*Math.max(0,b.hp)/b.maxHp, 5);
+              // 玉
+              ctx.fillStyle = b.flash > 0 ? '#ffffff' : b.col;
+              ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill();
+              ctx.fillStyle = 'rgba(255,255,255,.55)';
+              ctx.beginPath(); ctx.arc(b.x-b.r*0.35, b.y-b.r*0.35, b.r*0.28, 0, 7); ctx.fill();
+              if(b.flash > 0){
+                ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(b.x, b.y, b.r+5, 0, 7); ctx.stroke();
+              }
+            });
+            sparks.forEach(function(s){
+              ctx.globalAlpha = Math.max(0, s.life/30);
+              ctx.fillStyle = s.col;
+              ctx.beginPath(); ctx.arc(s.x, s.y, 2.6, 0, 7); ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+          }
+          function step(){
+            balls.forEach(function(b){
+              b.x += b.vx; b.y += b.vy;
+              if(b.x < ax+b.r){ b.x = ax+b.r; b.vx = Math.abs(b.vx); }
+              if(b.x > ax+aw-b.r){ b.x = ax+aw-b.r; b.vx = -Math.abs(b.vx); }
+              if(b.y < ay+b.r){ b.y = ay+b.r; b.vy = Math.abs(b.vy); }
+              if(b.y > ay+ah-b.r){ b.y = ay+ah-b.r; b.vy = -Math.abs(b.vy); }
+              if(b.cool > 0) b.cool--;
+              if(b.flash > 0) b.flash--;
+            });
+            for(var i=0;i<balls.length;i++) for(var j=i+1;j<balls.length;j++){
+              var a = balls[i], b = balls[j];
+              var dx = b.x-a.x, dy = b.y-a.y, d2 = dx*dx+dy*dy, min = a.r+b.r;
+              if(d2 >= min*min || d2 === 0) continue;
+              var d = Math.sqrt(d2), nx = dx/d, ny = dy/d;
+              var overlap = (min-d)/2;
+              a.x -= nx*overlap; a.y -= ny*overlap;
+              b.x += nx*overlap; b.y += ny*overlap;
+              var rvx = b.vx-a.vx, rvy = b.vy-a.vy;
+              var impact = -(rvx*nx+rvy*ny);
+              if(impact > 0){
+                a.vx -= impact*nx; a.vy -= impact*ny;
+                b.vx += impact*nx; b.vy += impact*ny;
+                if(a.cool === 0 && b.cool === 0){
+                  var dmg = 4 + impact*3.2;
+                  a.hp -= dmg; b.hp -= dmg;
+                  a.flash = 6; b.flash = 6;
+                  a.cool = 16; b.cool = 16;
+                }
+              }
+            }
+            for(var k=balls.length-1;k>=0;k--){
+              if(balls[k].hp <= 0){ burst(balls[k]); balls.splice(k,1); }
+            }
+            sparks = sparks.filter(function(s){
+              s.x += s.vx; s.y += s.vy; s.vx *= 0.94; s.vy *= 0.94; s.life--;
+              return s.life > 0;
+            });
+            frame++;
+            if(balls.length <= 1 || frame > 1500) spawn();
+            draw();
+          }
+          spawn(); draw();
+          if(!reduced){ setInterval(step, 33); }
+        })();
+
+        /* ---------- 音楽ボール プレビュー ----------
+           玉が音階の階段パッドを跳ねて進み、着地でパッドが光る。
+           旋律は歓喜の歌の冒頭（ミミファソ…）の高さの並び。 */
+        (function(){
+          var cv = document.getElementById('cv-music'); if(!cv) return;
+          var ctx = cv.getContext('2d'); var W = cv.width, H = cv.height;
+          // 音の高さ（0=ド … 4=ソ）の並び：歓喜の歌の冒頭
+          var melody = [2,2,3,4,4,3,2,1,0,0,1,2,2,1,1];
+          var cols = ['#ff6b9a','#ff9a3c','#ffd94d','#3ee6a8','#39d0ff'];
+          var padW = 34, padH = 12, gapX = 8;
+          var visible = 7; // 一度に見えるパッド数
+          var startX = (W - (visible*padW + (visible-1)*gapX)) / 2;
+          var baseY = 330, stepY = 34; // 高い音ほど上
+          var idx = 0, t = 0, hopFrames = 15;
+          var flash = -1, flashT = 0, notes = [];
+          function padX(i){ return startX + i*(padW+gapX); }
+          function padY(pitch){ return baseY - pitch*stepY; }
+          function land(){
+            flash = idx; flashT = 8;
+            notes.push({ x: padX(2)+padW/2, y: padY(melody[idx])-16, life: 26,
+              col: cols[melody[idx]] });
+          }
+          function draw(){
+            ctx.fillStyle = '#0b1220'; ctx.fillRect(0,0,W,H);
+            // 五線のような薄いガイド線
+            ctx.strokeStyle = 'rgba(255,255,255,.10)'; ctx.lineWidth = 1;
+            for(var p=0;p<5;p++){
+              ctx.beginPath();
+              ctx.moveTo(18, padY(p)+padH/2);
+              ctx.lineTo(W-18, padY(p)+padH/2);
+              ctx.stroke();
+            }
+            // 進捗ドット（曲のどこまで来たか）
+            for(var d=0;d<melody.length;d++){
+              ctx.fillStyle = d<=idx ? '#ffd94d' : 'rgba(255,255,255,.22)';
+              ctx.beginPath();
+              ctx.arc(W/2 + (d-(melody.length-1)/2)*13, 36, d===idx ? 4 : 2.6, 0, 7);
+              ctx.fill();
+            }
+            // パッド：現在地を左から3つ目に置いて、旋律が流れて見えるようにする
+            for(var i=0;i<visible;i++){
+              var mi = ((idx - 2 + i) % melody.length + melody.length) % melody.length;
+              var pitch = melody[mi];
+              var x = padX(i), y = padY(pitch);
+              var isFlash = (mi === flash && flashT > 0);
+              var isCurrent = (mi === idx);
+              ctx.fillStyle = cols[pitch];
+              ctx.globalAlpha = isFlash ? 1 : (isCurrent ? 0.95 : 0.55);
+              var lift = isFlash ? -3 : 0;
+              ctx.beginPath();
+              if(ctx.roundRect) ctx.roundRect(x, y+lift, padW, padH, 6);
+              else ctx.rect(x, y+lift, padW, padH);
+              ctx.fill();
+              ctx.globalAlpha = 1;
+              if(isFlash){
+                ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(x+padW/2, y+padH/2, padW*0.72 - flashT*1.6, 0, 7);
+                ctx.stroke();
+              }
+              // パッドの支柱（階段らしく下まで薄く）
+              ctx.fillStyle = cols[pitch]; ctx.globalAlpha = 0.13;
+              ctx.fillRect(x+padW/2-2, y+padH, 4, H-28-(y+padH));
+              ctx.globalAlpha = 1;
+            }
+            // 跳ねる玉：現在パッドから次パッドへ放物線
+            var curPitch = melody[idx];
+            var nextIdx = idx+1 < melody.length ? idx+1 : 0;
+            var fromX = padX(2)+padW/2, fromY = padY(curPitch)-9;
+            var toX = padX(3)+padW/2, toY = padY(melody[nextIdx])-9;
+            var k = Math.min(1, t/hopFrames);
+            var bx = fromX + (toX-fromX)*k;
+            var by = fromY + (toY-fromY)*k - Math.sin(k*Math.PI)*52;
+            // 玉の影
+            ctx.fillStyle = 'rgba(0,0,0,.35)';
+            ctx.beginPath();
+            ctx.ellipse(bx, Math.max(fromY,toY)+14, 9, 3.4, 0, 0, 7);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(bx, by, 9, 0, 7); ctx.fill();
+            ctx.fillStyle = cols[curPitch];
+            ctx.beginPath(); ctx.arc(bx, by, 5.5, 0, 7); ctx.fill();
+            // 着地で浮かぶ音符
+            notes.forEach(function(n){
+              ctx.globalAlpha = Math.max(0, n.life/26);
+              ctx.fillStyle = n.col;
+              ctx.font = '700 20px sans-serif'; ctx.textAlign = 'center';
+              ctx.fillText('♪', n.x, n.y);
+            });
+            ctx.globalAlpha = 1;
+          }
+          function step(){
+            t++;
+            if(flashT > 0) flashT--;
+            notes = notes.filter(function(n){ n.y -= 0.9; n.life--; return n.life > 0; });
+            if(t >= hopFrames){
+              t = 0;
+              idx = idx+1 < melody.length ? idx+1 : 0;
+              land();
+            }
+            draw();
+          }
+          land(); draw();
+          if(!reduced){ setInterval(step, 33); }
+        })();
+      })();
+    </script>
+  </body>
+</html>
