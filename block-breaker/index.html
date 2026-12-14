@@ -525,15 +525,10 @@ hr{border:none!important; border-top:2px solid #191919!important;}
     }
     if (gMaxT >= 0 && topRow >= 3){
       var gCx = Math.round((gMinT + gMaxT) / 2);
-      var chHalf = 5, chTop = Math.max(0, topRow - 6), chBot = topRow - 2;
+      var chHalf = 3, chTop = Math.max(0, topRow - 6), chBot = topRow - 1;
       var c0 = Math.max(0, gCx - chHalf), c1 = Math.min(COLS - 1, gCx + chHalf);
       for (r = chTop; r <= chBot; r++)
         for (c = c0; c <= c1; c++) state.cells[r * COLS + c] = 0;
-      // floor (the cap row across the room's width) stays breakable
-      for (c = c0; c <= c1; c++){
-        idx = (topRow - 1) * COLS + c;
-        if (state.cells[idx] === 2) state.cells[idx] = 1;
-      }
       // ceiling and side walls: steel there would seal the room shut
       if (chTop > 0) for (c = c0; c <= c1; c++){
         idx = (chTop - 1) * COLS + c;
