@@ -495,6 +495,7 @@ function paintAt(b, brush){
     if(old < 0) neutralCount--; else counts[old]--;
     counts[b.t]++;
     paintCell(gx,gy);
+    if(old>=0&&(seCount++%14)===0) se(520+b.t*90+Math.random()*40,0.05,0.02);
     if(old >= 0 && particles.length < 220 && Math.random() < 0.10){
       particles.push({
         x:cx, y:cy, vx:(Math.random()-0.5)*70, vy:-30-Math.random()*60,
@@ -945,7 +946,7 @@ var btnPlay = document.getElementById("btnPlay");
 function syncPlayBtn(){
   btnPlay.textContent = finished ? "↺ もう一度" : (playing ? "⏸ 一時停止" : "▶ 再生");
 }
-btnPlay.addEventListener("click", function(){
+btnPlay.addEventListener("click", function(){ ensureAudio();
   if(finished){ reset(cfg.seed); return; }
   playing = !playing; syncPlayBtn();
 });
@@ -1047,9 +1048,34 @@ document.getElementById("presets").addEventListener("click", function(e){
 /* ============ 録画・保存 ============ */
 var recording = false, recorder = null, recChunks = [], recUrl = null;
 var btnRec = document.getElementById("btnRec"), recNote = document.getElementById("recNote");
+
+/* ---------- 効果音 ---------- */
+var audioCtx=null, recDest=null, seCount=0;
+function ensureAudio(){
+  if(!audioCtx){
+    try{
+      audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      recDest=audioCtx.createMediaStreamDestination();
+    }catch(e){}
+  }
+  if(audioCtx&&audioCtx.state==="suspended") audioCtx.resume();
+}
+function se(freq,dur,vol,type){
+  if(!audioCtx) return;
+  try{
+    var t=audioCtx.currentTime;
+    var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type||"triangle"; o.frequency.value=freq;
+    g.gain.setValueAtTime(vol,t);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    if(recDest) g.connect(recDest);
+    o.start(t); o.stop(t+dur+0.02);
+  }catch(e){}
+}
 function pickMime(){
   if(typeof MediaRecorder === "undefined") return null;
-  var cands = ["video/mp4;codecs=avc1.640028","video/mp4","video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"];
+  var cands = ["video/mp4;codecs=avc1.640028,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
   for(var i=0;i<cands.length;i++) if(MediaRecorder.isTypeSupported(cands[i])) return cands[i];
   return null;
 }
@@ -1061,7 +1087,9 @@ function startRecording(){
   }
   reset(cfg.seed);
   recChunks = [];
+  ensureAudio();
   var stream = canvas.captureStream(30);
+  if(recDest) recDest.stream.getAudioTracks().forEach(function(tr){stream.addTrack(tr);});
   recorder = new MediaRecorder(stream, { mimeType:mime, videoBitsPerSecond:8000000 });
   recorder.ondataavailable = function(e){ if(e.data.size) recChunks.push(e.data); };
   recorder.onstop = function(){

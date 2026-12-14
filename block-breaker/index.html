@@ -159,7 +159,7 @@ hr{border:none!important; border-top:2px solid #191919!important;}
       </div>
       <div class="dl-area">
         <a id="dlLink" href="#" download="block-breaker.mp4">録画した動画を保存する</a>
-        <p class="rec-note" id="recNote">録画はステージだけです。音は入りません。</p>
+        <p class="rec-note" id="recNote">録画はステージだけです。効果音は入ります。</p>
       </div>
     </div>
 
@@ -326,11 +326,11 @@ hr{border:none!important; border-top:2px solid #191919!important;}
   }
   function fmtFull(n){ return Math.floor(n).toLocaleString('ja-JP'); }
 
-  var audioCtx = null, blipCount = 0;
+  var audioCtx = null, recDest = null, blipCount = 0;
   function blip(kind){
     if (!chkSound.checked) return;
     try{
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (!audioCtx){ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); recDest = audioCtx.createMediaStreamDestination(); }
       if (audioCtx.state === 'suspended') audioCtx.resume();
       blipCount++;
       if (kind === 'hit' && blipCount % 3) return;
@@ -342,7 +342,7 @@ hr{border:none!important; border-top:2px solid #191919!important;}
       o.frequency.exponentialRampToValueAtTime(Math.max(60, f * 0.6), t + 0.05);
       g.gain.setValueAtTime(kind === 'item' ? 0.07 : 0.035, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
-      o.connect(g); g.connect(audioCtx.destination);
+      o.connect(g); g.connect(audioCtx.destination); if (recDest) g.connect(recDest);
       o.start(t); o.stop(t + 0.08);
     }catch(e){}
   }
@@ -1154,8 +1154,10 @@ hr{border:none!important; border-top:2px solid #191919!important;}
     if (!recSupported()) return;
     recChunks = [];
     recStream = canvas.captureStream(60);
+    if (chkSound.checked && !audioCtx){ try{ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); recDest = audioCtx.createMediaStreamDestination(); }catch(e){} }
+    if (recDest) recDest.stream.getAudioTracks().forEach(function(tr){ recStream.addTrack(tr); });
     var mime = '';
-    var candidates = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    var candidates = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
     for (var i = 0; i < candidates.length; i++){ if (MediaRecorder.isTypeSupported(candidates[i])){ mime = candidates[i]; break; } }
     try{
       recorder = new MediaRecorder(recStream, mime ? { mimeType: mime, videoBitsPerSecond: 8 * 1000 * 1000 } : undefined);

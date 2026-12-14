@@ -498,6 +498,7 @@ function dealDamage(target, amount, source, kind, hx, hy){
   hitCount++;
   if(amount > maxDamage) maxDamage = amount;
   var crit = kind === "crit";
+  if(kind!=="poison"&&(seCount++%2)===0) se(crit?620:190+Math.random()*90,0.06,crit?0.05:0.032,"square");
   if(kind !== "poison"){
     addFloater(hx !== undefined ? hx : target.x, hy !== undefined ? hy : target.y - target.r,
       (crit ? "💥" : "") + Math.round(amount), crit ? "#fde047" : "#ffffff", crit || amount >= cfg.damage*1.7);
@@ -509,6 +510,7 @@ function killBall(ball, source){
   if(!ball.alive) return;
   ball.alive = false; ball.hp = 0;
   koCount++;
+  se(130,0.28,0.08,"sawtooth");
   var killer = source || ball.lastAttacker;
   if(killer && killer !== ball && killer.alive) killer.kills++;
   burst(ball.x, ball.y, ball.color, ball.r > 40 ? 46 : 30, ball.r > 40 ? 1.25 : 1);
@@ -1382,7 +1384,7 @@ var btnPlay=document.getElementById("btnPlay");
 function syncPlayBtn(){
   btnPlay.textContent = finished ? "↺ もう一度" : (playing ? "⏸ 一時停止" : "▶ 再生");
 }
-btnPlay.addEventListener("click",function(){
+btnPlay.addEventListener("click",function(){ ensureAudio();
   if(finished){ reset(cfg.seed); return; }
   playing=!playing; syncPlayBtn();
 });
@@ -1482,9 +1484,34 @@ document.getElementById("presets").addEventListener("click",function(e){
 /* ============ 録画・保存 ============ */
 var recording=false, recorder=null, recChunks=[], recUrl=null;
 var btnRec=document.getElementById("btnRec"), recNote=document.getElementById("recNote");
+
+/* ---------- 効果音 ---------- */
+var audioCtx=null, recDest=null, seCount=0;
+function ensureAudio(){
+  if(!audioCtx){
+    try{
+      audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      recDest=audioCtx.createMediaStreamDestination();
+    }catch(e){}
+  }
+  if(audioCtx&&audioCtx.state==="suspended") audioCtx.resume();
+}
+function se(freq,dur,vol,type){
+  if(!audioCtx) return;
+  try{
+    var t=audioCtx.currentTime;
+    var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type||"triangle"; o.frequency.value=freq;
+    g.gain.setValueAtTime(vol,t);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    if(recDest) g.connect(recDest);
+    o.start(t); o.stop(t+dur+0.02);
+  }catch(e){}
+}
 function pickMime(){
   if(typeof MediaRecorder==="undefined") return null;
-  var cands=["video/mp4;codecs=avc1.640028","video/mp4","video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"];
+  var cands=["video/mp4;codecs=avc1.640028,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
   for(var i=0;i<cands.length;i++) if(MediaRecorder.isTypeSupported(cands[i])) return cands[i];
   return null;
 }
@@ -1496,7 +1523,9 @@ function startRecording(){
   }
   reset(cfg.seed);
   recChunks=[];
+  ensureAudio();
   var stream=canvas.captureStream(30);
+  if(recDest) recDest.stream.getAudioTracks().forEach(function(tr){stream.addTrack(tr);});
   recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8000000});
   recorder.ondataavailable=function(e){ if(e.data.size) recChunks.push(e.data); };
   recorder.onstop=function(){
