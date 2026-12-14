@@ -6,9 +6,6 @@
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" href="data:," />
 <title>ブロック崩しメーカー</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:#eceff1; --panel:#ffffff; --panel-2:#f4f6f7; --ink:#17202a; --ink-2:#4b5a66;
@@ -94,6 +91,37 @@
   .howto ol{margin:6px 0 14px; padding-left:20px}
   .foot-note{font-size:12px; color:var(--ink-2); line-height:1.7; margin-top:4px}
 </style>
+
+<style>
+/* 無骨化: 角・影・丸文字を外し、枠線と単色で組む */
+:root{
+  --bg:#e9e7df; --panel:#f6f4ec; --surface:#f6f4ec; --surface2:#e0dccf; --panel-2:#e0dccf;
+  --ink:#191919; --sub:#4d4d4d; --muted:#4d4d4d; --ink-2:#3d3d3d;
+  --line:#191919; --chip:#e0dccf; --shadow:none; --radius:0px;
+}
+*{border-radius:0!important; box-shadow:none!important; text-shadow:none!important;}
+body{
+  background:#e9e7df!important; background-image:none!important; color:#191919!important;
+  font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif!important;
+}
+h1,h2,h3,h4{font-family:inherit!important; letter-spacing:0!important; text-align:left!important;}
+p,li,span,div,label,button,input,select,textarea,a{font-family:inherit!important;}
+button{
+  border:2px solid #191919!important; background-image:none!important;
+  font-weight:700!important; letter-spacing:0!important;
+}
+button:active{transform:translate(1px,1px);}
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),select,textarea{
+  border:2px solid #191919!important; background:#fff!important; color:#191919!important;
+}
+section,article,.card,.panel,.box,.stage-wrap,.preview{
+  border:2px solid #191919!important; background-image:none!important;
+}
+canvas{outline:2px solid #191919!important;}
+.tag,.chip,.badge,.pill{border:1.5px solid #191919!important; background-image:none!important;}
+a{color:#191919;}
+hr{border:none!important; border-top:2px solid #191919!important;}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -126,11 +154,11 @@
       <div class="transport" style="margin-top:8px">
         <button class="btn rec grow" id="btnRec" type="button">
           <span class="rec-dot" aria-hidden="true"></span>
-          <span id="recLabel">録画する（WebM）</span>
+          <span id="recLabel">録画する（MP4）</span>
         </button>
       </div>
       <div class="dl-area">
-        <a id="dlLink" href="#" download="block-breaker.webm">録画した動画を保存する</a>
+        <a id="dlLink" href="#" download="block-breaker.mp4">録画した動画を保存する</a>
         <p class="rec-note" id="recNote">録画はステージだけです。音は入りません。</p>
       </div>
     </div>
@@ -1127,7 +1155,7 @@
     recChunks = [];
     recStream = canvas.captureStream(60);
     var mime = '';
-    var candidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    var candidates = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
     for (var i = 0; i < candidates.length; i++){ if (MediaRecorder.isTypeSupported(candidates[i])){ mime = candidates[i]; break; } }
     try{
       recorder = new MediaRecorder(recStream, mime ? { mimeType: mime, videoBitsPerSecond: 8 * 1000 * 1000 } : undefined);
@@ -1137,11 +1165,11 @@
     }
     recorder.ondataavailable = function(ev){ if (ev.data && ev.data.size) recChunks.push(ev.data); };
     recorder.onstop = function(){
-      var blob = new Blob(recChunks, { type: 'video/webm' });
+      var blob = new Blob(recChunks, { type: (mime||'video/webm').split(';')[0] });
       dlLink.href = URL.createObjectURL(blob);
-      dlLink.download = 'block-breaker_' + state.preset + '_seed' + state.seed + '.webm';
+      dlLink.download = 'block-breaker_' + state.preset + '_seed' + state.seed + (mime.indexOf('mp4')>=0 ? '.mp4' : '.webm');
       dlLink.classList.add('show');
-      recLabel.textContent = '録画する（WebM）';
+      recLabel.textContent = '録画する（MP4）';
       btnRec.classList.remove('on');
       recNote.textContent = '録画が終わりました。下のボタンから保存できます（' + Math.max(1, Math.round(blob.size / 1024)) + ' KB）。';
       if (recStream){ recStream.getTracks().forEach(function(t){ t.stop(); }); recStream = null; }

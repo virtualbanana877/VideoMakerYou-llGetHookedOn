@@ -6,9 +6,6 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>つい見ちゃう動画シミュレーター</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Noto+Sans+JP:wght@400;500;700&family=IBM+Plex+Mono:wght@600;700&display=swap" rel="stylesheet">
     <style>
       button, [role="button"], select, summary, a.btn, a.card-link { min-height: 2.75rem; }
       * { box-sizing: border-box; }
@@ -101,7 +98,38 @@
       a.btn-ghost:focus-visible{ outline:3px solid var(--accent); outline-offset:2px; }
       footer{ margin-top:44px; color:var(--muted); font-size:.82rem; text-align:center; }
     </style>
-  </head>
+  
+<style>
+/* 無骨化: 角・影・丸文字を外し、枠線と単色で組む */
+:root{
+  --bg:#e9e7df; --panel:#f6f4ec; --surface:#f6f4ec; --surface2:#e0dccf; --panel-2:#e0dccf;
+  --ink:#191919; --sub:#4d4d4d; --muted:#4d4d4d; --ink-2:#3d3d3d;
+  --line:#191919; --chip:#e0dccf; --shadow:none; --radius:0px;
+}
+*{border-radius:0!important; box-shadow:none!important; text-shadow:none!important;}
+body{
+  background:#e9e7df!important; background-image:none!important; color:#191919!important;
+  font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif!important;
+}
+h1,h2,h3,h4{font-family:inherit!important; letter-spacing:0!important; text-align:left!important;}
+p,li,span,div,label,button,input,select,textarea,a{font-family:inherit!important;}
+button{
+  border:2px solid #191919!important; background-image:none!important;
+  font-weight:700!important; letter-spacing:0!important;
+}
+button:active{transform:translate(1px,1px);}
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),select,textarea{
+  border:2px solid #191919!important; background:#fff!important; color:#191919!important;
+}
+section,article,.card,.panel,.box,.stage-wrap,.preview{
+  border:2px solid #191919!important; background-image:none!important;
+}
+canvas{outline:2px solid #191919!important;}
+.tag,.chip,.badge,.pill{border:1.5px solid #191919!important; background-image:none!important;}
+a{color:#191919;}
+hr{border:none!important; border-top:2px solid #191919!important;}
+</style>
+</head>
   <body>
     <div class="wrap">
       <header class="hero">
@@ -110,7 +138,7 @@
         <p class="lead">玉が跳ねたり増えたりする動画を作るためのメーカー集です。好きなものを選んで、触ってみてください。</p>
         <ul class="common">
           <li><span class="dot"></span>縦 9:16 ステージ</li>
-          <li><span class="dot"></span>録画して WebM 保存</li>
+          <li><span class="dot"></span>録画して MP4 保存</li>
           <li><span class="dot"></span>シードで再現</li>
           <li><span class="dot"></span>無料・登録不要</li>
         </ul>
@@ -255,7 +283,7 @@
             <div class="step">
               <span class="num">STEP 3</span>
               <h3>録画して保存</h3>
-              <p>録画ボタンでWebMとして保存できます。</p>
+              <p>録画ボタンでMP4として保存できます。</p>
             </div>
           </div>
         </section>

@@ -6,9 +6,6 @@
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" href="data:," />
 <title>陣取りペイントメーカー</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:#eef1f8; --panel:#ffffff; --ink:#17203a; --sub:#5b6a8c;
@@ -129,6 +126,37 @@
     .transport button:active{transform:none}
   }
 </style>
+
+<style>
+/* 無骨化: 角・影・丸文字を外し、枠線と単色で組む */
+:root{
+  --bg:#e9e7df; --panel:#f6f4ec; --surface:#f6f4ec; --surface2:#e0dccf; --panel-2:#e0dccf;
+  --ink:#191919; --sub:#4d4d4d; --muted:#4d4d4d; --ink-2:#3d3d3d;
+  --line:#191919; --chip:#e0dccf; --shadow:none; --radius:0px;
+}
+*{border-radius:0!important; box-shadow:none!important; text-shadow:none!important;}
+body{
+  background:#e9e7df!important; background-image:none!important; color:#191919!important;
+  font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif!important;
+}
+h1,h2,h3,h4{font-family:inherit!important; letter-spacing:0!important; text-align:left!important;}
+p,li,span,div,label,button,input,select,textarea,a{font-family:inherit!important;}
+button{
+  border:2px solid #191919!important; background-image:none!important;
+  font-weight:700!important; letter-spacing:0!important;
+}
+button:active{transform:translate(1px,1px);}
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),select,textarea{
+  border:2px solid #191919!important; background:#fff!important; color:#191919!important;
+}
+section,article,.card,.panel,.box,.stage-wrap,.preview{
+  border:2px solid #191919!important; background-image:none!important;
+}
+canvas{outline:2px solid #191919!important;}
+.tag,.chip,.badge,.pill{border:1.5px solid #191919!important; background-image:none!important;}
+a{color:#191919;}
+hr{border:none!important; border-top:2px solid #191919!important;}
+</style>
 </head>
 <body>
 <main class="wrap">
@@ -236,12 +264,12 @@
 
     <div class="card">
       <h2>動画にする</h2>
-      <p class="hint">押すと最初から再生し、決着後に自動で止まります（9:16・WebM）。</p>
+      <p class="hint">押すと最初から再生し、決着後に自動で止まります（9:16・MP4）。</p>
       <button class="rec-btn" id="btnRec" type="button">● 録画しながら最初から</button>
       <button class="ghost-btn" id="btnPng" type="button">今の画面を画像で保存</button>
       <div class="dl" id="dlBox">
         <video id="recPreview" controls playsinline loop muted></video><br>
-        <a id="recLink" href="#" download="jintori-paint.webm">録画をダウンロード</a>
+        <a id="recLink" href="#" download="jintori-paint.mp4">録画をダウンロード</a>
       </div>
       <p class="note" id="recNote"></p>
     </div>
@@ -1021,7 +1049,7 @@ var recording = false, recorder = null, recChunks = [], recUrl = null;
 var btnRec = document.getElementById("btnRec"), recNote = document.getElementById("recNote");
 function pickMime(){
   if(typeof MediaRecorder === "undefined") return null;
-  var cands = ["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"];
+  var cands = ["video/mp4;codecs=avc1.640028","video/mp4","video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"];
   for(var i=0;i<cands.length;i++) if(MediaRecorder.isTypeSupported(cands[i])) return cands[i];
   return null;
 }
@@ -1041,12 +1069,12 @@ function startRecording(){
     btnRec.textContent = "● 録画しながら最初から";
     btnRec.classList.remove("recording");
     if(recUrl) URL.revokeObjectURL(recUrl);
-    var blob = new Blob(recChunks, { type:"video/webm" });
+    var blob = new Blob(recChunks, { type:mime.split(";")[0] });
     recUrl = URL.createObjectURL(blob);
     document.getElementById("recPreview").src = recUrl;
     var link = document.getElementById("recLink");
     link.href = recUrl;
-    link.download = "jintori-paint-seed" + cfg.seed + ".webm";
+    link.download = "jintori-paint-seed" + cfg.seed + (mime.indexOf("mp4")>=0?".mp4":".webm");
     document.getElementById("dlBox").classList.add("show");
     recNote.textContent = "録画できました（" + (blob.size/1024/1024).toFixed(1) + "MB）。";
   };
