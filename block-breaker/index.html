@@ -1,0 +1,1163 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>ブロック崩しメーカー</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#eceff1; --panel:#ffffff; --panel-2:#f4f6f7; --ink:#17202a; --ink-2:#4b5a66;
+    --line:#d3dade; --accent:#e8432d; --accent-ink:#ffffff; --teal:#0e7c86; --amber:#e9a13b;
+    --stage:#0d1117; --radius:14px; color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#12161a; --panel:#1b2127; --panel-2:#232b32; --ink:#eef3f6; --ink-2:#a9bac4; --line:#39434c; --stage:#0d1117; }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg); color:var(--ink); font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic UI",system-ui,sans-serif; -webkit-font-smoothing:antialiased}
+  button,select,input{font:inherit}
+  button,[role="button"],select,input[type="number"]{min-height:44px}
+  input[type="range"]{min-height:36px}
+  .wrap{max-width:1180px; margin:0 auto; padding:20px 16px 40px}
+  .layout{display:grid; grid-template-columns:minmax(300px,430px) 1fr; gap:22px; align-items:start}
+  @media (max-width:860px){ .layout{grid-template-columns:1fr} .wrap{padding:12px 10px 32px} }
+  .stage-col{position:sticky; top:14px}
+  @media (max-width:860px){ .stage-col{position:static} }
+  .stage-frame{background:#05070a; border-radius:22px; padding:10px; box-shadow:0 18px 40px rgba(10,20,30,.28); max-width:430px; margin:0 auto}
+  .stage-frame canvas{display:block; width:100%; height:auto; aspect-ratio:9/16; border-radius:14px; background:var(--stage)}
+  .transport{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; max-width:430px; margin-left:auto; margin-right:auto}
+  .btn{appearance:none; border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:10px; padding:10px 14px; font-weight:700; font-size:15px; cursor:pointer; display:inline-flex; align-items:center; gap:7px; justify-content:center}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:var(--accent); border-color:var(--accent); color:var(--accent-ink); flex:1 1 auto}
+  .btn.rec{background:var(--ink); border-color:var(--ink); color:var(--bg)}
+  .btn.rec.on{background:var(--accent); border-color:var(--accent); color:#fff}
+  .btn.grow{flex:1 1 auto}
+  .btn svg{width:16px;height:16px;flex:none}
+  .rec-dot{width:10px;height:10px;border-radius:50%;background:#ff5147;flex:none}
+  .btn.rec.on .rec-dot{animation:blink 1s steps(2) infinite}
+  @keyframes blink{50%{opacity:.25}}
+  @media (prefers-reduced-motion: reduce){ .btn.rec.on .rec-dot{animation:none} }
+  .stat-row{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; max-width:430px; margin:12px auto 0}
+  .stat{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:8px 10px; text-align:center}
+  .stat .k{font-size:11px; letter-spacing:.08em; color:var(--ink-2); font-weight:700}
+  .stat .v{font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:21px; font-weight:700; line-height:1.25}
+  .dl-area{max-width:430px;margin:10px auto 0}
+  .dl-area a{display:none; text-align:center; background:var(--teal); color:#fff; font-weight:900; border-radius:10px; padding:13px; text-decoration:none}
+  .dl-area a.show{display:block}
+  .rec-note{font-size:12.5px;color:var(--ink-2);text-align:center;margin:8px 0 0}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:18px 18px 8px; margin-bottom:16px}
+  .panel h2{font-size:16px; font-weight:900; margin:0 0 4px; display:flex; align-items:baseline; gap:8px}
+  .panel h2 .en{font-family:"IBM Plex Mono",monospace; font-size:11px; color:var(--ink-2); letter-spacing:.1em; font-weight:500}
+  .panel p.desc{margin:0 0 12px; font-size:13px; color:var(--ink-2); line-height:1.6}
+  .presets{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:10px}
+  @media (max-width:560px){ .presets{grid-template-columns:1fr} }
+  .preset{text-align:left; border:2px solid var(--line); background:var(--panel-2); border-radius:12px; padding:12px; cursor:pointer; color:var(--ink)}
+  .preset[aria-pressed="true"]{border-color:var(--accent); background:var(--panel)}
+  .preset .t{font-weight:900; font-size:15px; display:block; margin-bottom:4px}
+  .preset .d{font-size:12px; color:var(--ink-2); line-height:1.55; display:block}
+  .preset .swatches{display:flex; gap:4px; margin-top:9px}
+  .preset .swatches i{width:16px;height:10px;border-radius:3px;display:block}
+  .stage-meta{font-family:"IBM Plex Mono",monospace; font-size:12.5px; font-weight:700; color:var(--ink-2); background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:9px 12px; margin:0 0 12px; line-height:1.6}
+  .legend{display:flex; gap:16px; flex-wrap:wrap; font-size:12.5px; color:var(--ink-2); margin:2px 0 12px; line-height:1.5}
+  .legend span{display:inline-flex; align-items:center; gap:6px}
+  .legend i{width:18px; height:12px; border-radius:3px; display:inline-block; flex:none}
+  .legend i.tile{background:#a4c639; border:1px solid #c9e27a}
+  .legend i.steel{background:#46525e; border:1px solid #93a5b3}
+  .legend i.gate{background:#05070a; border:1px solid var(--ink-2); width:8px; height:16px}
+  .legend i.item{background:linear-gradient(90deg,#3b82f6 50%,#f2762e 50%); border-radius:50%; width:14px; height:14px}
+  .legend i.bar{background:#eef3f6; border:2px solid var(--teal); height:6px; width:26px; border-radius:99px}
+  .ctl{margin:0 0 14px}
+  .ctl label.row{display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-weight:700; font-size:14px; margin-bottom:2px}
+  .ctl output{font-family:"IBM Plex Mono",monospace; font-weight:700; font-size:15px; color:var(--accent)}
+  .ctl .hint{font-size:12px; color:var(--ink-2); margin-top:1px; line-height:1.5}
+  input[type="range"]{width:100%; accent-color:var(--accent); cursor:pointer}
+  select{width:100%; border:1px solid var(--line); border-radius:10px; background:var(--panel); color:var(--ink); padding:8px 10px; font-weight:700}
+  .seed-row{display:flex; gap:8px; align-items:stretch}
+  .seed-row input[type="number"]{flex:1 1 auto; min-width:0; border:1px solid var(--line); border-radius:10px; background:var(--panel); color:var(--ink); padding:8px 10px; font-family:"IBM Plex Mono",monospace; font-weight:700}
+  .switch-row{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0 16px}
+  .switch-row .lab{font-weight:700; font-size:14px}
+  .switch-row .lab small{display:block; font-weight:500; color:var(--ink-2); font-size:12px; margin-top:2px}
+  .switch{position:relative; width:56px; height:36px; flex:none; display:inline-flex; align-items:center}
+  .switch input{-webkit-appearance:none; appearance:none; width:56px; height:32px; min-height:32px; border-radius:99px; border:none; padding:0; margin:0; background:var(--line); cursor:pointer; position:relative; transition:background .15s; flex:none}
+  .switch input::after{content:""; position:absolute; top:4px; left:4px; width:24px; height:24px; border-radius:50%; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.3); transition:left .15s}
+  .switch input:checked{background:var(--teal)}
+  .switch input:checked::after{left:28px}
+  .switch input:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+  .howto{font-size:13.5px; line-height:1.85; color:var(--ink-2)}
+  .howto b{color:var(--ink)}
+  .howto ol{margin:6px 0 14px; padding-left:20px}
+  .foot-note{font-size:12px; color:var(--ink-2); line-height:1.7; margin-top:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="layout">
+
+    <!-- ======= STAGE ======= -->
+    <div class="stage-col">
+      <div class="stage-frame">
+        <canvas id="stage" width="540" height="960" aria-label="ブロック崩しの再生ステージです。玉が通路に入って内側からブロックを崩します。バーは自動で動きます。"></canvas>
+      </div>
+      <div class="stat-row" aria-live="polite">
+        <div class="stat"><div class="k">ボール</div><div class="v" id="statBalls">1</div></div>
+        <div class="stat"><div class="k">残りブロック</div><div class="v" id="statBlocks">0</div></div>
+        <div class="stat"><div class="k">タイム</div><div class="v" id="statTime">0.0</div></div>
+      </div>
+      <div class="transport">
+        <button class="btn primary" id="btnPlay" type="button">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
+          <span id="playLabel">再生</span>
+        </button>
+        <button class="btn grow" id="btnReset" type="button">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 1.8v2.6H10.9"/></svg>
+          リセット
+        </button>
+        <button class="btn grow" id="btnReplay" type="button">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 3.5v9l4-4.5zM8 3.5v9l4-4.5z" opacity=".9"/></svg>
+          リプレイ
+        </button>
+      </div>
+      <div class="transport" style="margin-top:8px">
+        <button class="btn rec grow" id="btnRec" type="button">
+          <span class="rec-dot" aria-hidden="true"></span>
+          <span id="recLabel">録画する（WebM）</span>
+        </button>
+      </div>
+      <div class="dl-area">
+        <a id="dlLink" href="#" download="block-breaker.webm">録画した動画を保存する</a>
+        <p class="rec-note" id="recNote">録画はステージだけです。音は入りません。</p>
+      </div>
+    </div>
+
+    <!-- ======= CONTROLS ======= -->
+    <div class="controls-col">
+
+      <section class="panel" aria-labelledby="hPreset">
+        <h2 id="hPreset">ステージ生成 <span class="en">GENERATE</span></h2>
+        <p class="desc">黄緑のブロックの中に通路があります。玉が入口から入って奥まで進むと、内側から崩れ始めます。アイテムをバーが拾うと、玉が2つに分裂します。</p>
+        <div class="presets" role="group" aria-label="生成スタイル選択">
+          <button class="preset" type="button" data-preset="zigzag" aria-pressed="true">
+            <span class="t">ジグザグ通路</span>
+            <span class="d">左右に2〜3回曲がる通路です。奥まで少し時間がかかります。</span>
+            <span class="swatches" aria-hidden="true"><i style="background:#a4c639"></i><i style="background:#46525e"></i><i style="background:#b5d94e"></i><i style="background:#05070a"></i><i style="background:#ffd83d"></i></span>
+          </button>
+          <button class="preset" type="button" data-preset="straight" aria-pressed="false">
+            <span class="t">まっすぐ深い通路</span>
+            <span class="d">まっすぐ奥まで伸びる通路です。分裂が起きやすい形です。</span>
+            <span class="swatches" aria-hidden="true"><i style="background:#a4c639"></i><i style="background:#46525e"></i><i style="background:#46525e"></i><i style="background:#b5d94e"></i><i style="background:#ffd83d"></i></span>
+          </button>
+          <button class="preset" type="button" data-preset="maze" aria-pressed="false">
+            <span class="t">迷路通路</span>
+            <span class="d">4〜5回曲がる通路です。奥までが一番長くなります。</span>
+            <span class="swatches" aria-hidden="true"><i style="background:#a4c639"></i><i style="background:#9ccc3c"></i><i style="background:#46525e"></i><i style="background:#05070a"></i><i style="background:#ffd83d"></i></span>
+          </button>
+          <button class="preset" type="button" data-preset="hook" aria-pressed="false">
+            <span class="t">フック通路</span>
+            <span class="d">横に長く曲がる通路です。途中で玉が戻りやすい形です。</span>
+            <span class="swatches" aria-hidden="true"><i style="background:#a4c639"></i><i style="background:#b5d94e"></i><i style="background:#46525e"></i><i style="background:#ffd83d"></i><i style="background:#05070a"></i></span>
+          </button>
+          <button class="preset" type="button" data-preset="snake" aria-pressed="false">
+            <span class="t">大蛇行通路</span>
+            <span class="d">左右に大きく振れる通路です。ステージの印象が変わりやすい形です。</span>
+            <span class="swatches" aria-hidden="true"><i style="background:#9ccc3c"></i><i style="background:#05070a"></i><i style="background:#46525e"></i><i style="background:#b5d94e"></i><i style="background:#ffd83d"></i></span>
+          </button>
+        </div>
+        <p class="stage-meta" id="stageMeta" aria-live="polite"></p>
+        <div class="legend" aria-label="ステージの見方">
+          <span><i class="tile"></i>黄緑＝1回で壊れます</span>
+          <span><i class="steel"></i>灰色＝壊れません</span>
+          <span><i class="gate"></i>開口部＝入口です</span>
+          <span><i class="item"></i>青／オレンジの丸＝×2アイテムです</span>
+          <span><i class="bar"></i>下のバー＝自動で動きます</span>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="hSettings">
+        <h2 id="hSettings">設定 <span class="en">SETTINGS</span></h2>
+        <p class="desc">段数・ボール数・アイテム・シードは、リセットかリプレイで反映されます。速さは再生中でも変えられます。</p>
+
+        <div class="ctl">
+          <label class="row" for="rngRows">ブロックの段数 <output id="outRows">30段</output></label>
+          <input type="range" id="rngRows" min="20" max="36" step="1" value="30">
+          <div class="hint">多いほど崩すのに時間がかかります。</div>
+        </div>
+
+        <div class="ctl">
+          <label class="row" for="rngBalls">最初のボール数 <output id="outBalls">10</output></label>
+          <input type="range" id="rngBalls" min="1" max="10" step="1" value="10">
+          <div class="hint">玉はアイテムを拾ったときに増えます。</div>
+        </div>
+
+        <div class="ctl">
+          <label class="row" for="rngSpeed">ボールの速さ <output id="outSpeed">1.0×</output></label>
+          <input type="range" id="rngSpeed" min="40" max="220" step="5" value="100">
+          <div class="hint">終盤は少しだけ自動で速くなります。</div>
+        </div>
+
+        <div class="ctl">
+          <label class="row" for="selSpawn">落ちてくるアイテム</label>
+          <select id="selSpawn">
+            <option value="low">少なめ（壊れたブロックの約3%）</option>
+            <option value="std" selected>ふつう（約7%）</option>
+            <option value="high">多め（約12%）</option>
+          </select>
+          <div class="hint">バーが拾うと、玉が全部2つに分裂します。最大320個までです。</div>
+        </div>
+
+        <div class="ctl">
+          <label class="row" for="inpSeed">シード</label>
+          <div class="seed-row">
+            <input type="number" id="inpSeed" value="20261207" step="1">
+            <button class="btn" id="btnSeed" type="button">ランダム</button>
+          </div>
+          <div class="hint">同じシードなら同じステージになります。</div>
+        </div>
+
+        <div class="switch-row">
+          <span class="lab">効果音<small>録画には入りません。</small></span>
+          <span class="switch">
+            <input type="checkbox" id="chkSound" aria-label="効果音をオンにする">
+          </span>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="hHow">
+        <h2 id="hHow">使い方 <span class="en">HOW TO</span></h2>
+        <div class="howto">
+          <ol>
+            <li>スタイルと設定を決めて「再生」を押してください。バーは自動で動きます。</li>
+            <li>玉が下の入口から通路に入り、奥まで進むと内側から崩れ始めます。</li>
+            <li>アイテムをバーが拾うと、玉が全部2つに分裂します。</li>
+            <li>録画するときは「録画する」を押してから再生してください。終わったらもう一度押すと保存できます。</li>
+          </ol>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var W = 540, H = 960;
+  var HUD_H = 92;
+  var MAX_BALLS = 320;
+  var BALL_R = 5.5;
+  var ORB_R = 10.5;
+  var PADDLE_W = 148, PADDLE_H = 16, PADDLE_Y = 892;
+  var COLS = 31, CW = 16, CH = 14, FX = 22, FY = 108;
+
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+
+  function mulberry32(seed){
+    var a = (seed >>> 0) || 1;
+    return function(){
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  var PRESETS = {
+    zigzag:   { bendsMin: 2, bendsMax: 3, shiftMin: 4, shiftMax: 7,  minUp: 5, maxUp: 9,  topFrac: 0.15, dirMode: 'random' },
+    straight: { bendsMin: 0, bendsMax: 0, shiftMin: 0, shiftMax: 0,  minUp: 5, maxUp: 9,  topFrac: 0.10, dirMode: 'random' },
+    maze:     { bendsMin: 4, bendsMax: 5, shiftMin: 3, shiftMax: 5,  minUp: 4, maxUp: 6,  topFrac: 0.14, dirMode: 'alternate' },
+    hook:     { bendsMin: 2, bendsMax: 2, shiftMin: 5, shiftMax: 7,  minUp: 5, maxUp: 9,  topFrac: 0.12, dirMode: 'hook' },
+    snake:    { bendsMin: 3, bendsMax: 4, shiftMin: 8, shiftMax: 11, minUp: 5, maxUp: 8,  topFrac: 0.13, dirMode: 'alternate' }
+  };
+  var DROP_CHANCE = { low: 0.03, std: 0.07, high: 0.12 };
+
+  var state = {
+    preset: 'zigzag', running: false, won: false, time: 0,
+    balls: [], orbs: [], particles: [],
+    cells: null, shades: null, rows: 30, fieldBottom: FY + 30 * CH,
+    totalBlocks: 0, remaining: 0, sinceOrb: 0,
+    speedMul: 1, seed: 20261207, winTime: 0, shake: 0,
+    paddleX: W / 2, paddleTarget: W / 2, respawnT: 0, catchFlash: 0,
+    aimOff: 0.6, aimBall: null, // where on the bar the current target ball should land (-1..1, deliberately off-centre)
+    gates: [] // [{x0,x1,cx}] in px: the single entrance mouth
+  };
+
+  var el = function(id){ return document.getElementById(id); };
+  var statBalls = el('statBalls'), statBlocks = el('statBlocks'), statTime = el('statTime');
+  var btnPlay = el('btnPlay'), playLabel = el('playLabel');
+  var chkSound = el('chkSound');
+
+  function fmt(n){
+    if (n >= 1e4) return (n/1e4).toFixed(1).replace(/\.0$/,'') + '万';
+    return String(Math.floor(n));
+  }
+  function fmtFull(n){ return Math.floor(n).toLocaleString('ja-JP'); }
+
+  var audioCtx = null, blipCount = 0;
+  function blip(kind){
+    if (!chkSound.checked) return;
+    try{
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      blipCount++;
+      if (kind === 'hit' && blipCount % 3) return;
+      var t = audioCtx.currentTime;
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      var f = kind === 'item' ? 880 : kind === 'break' ? 520 + Math.random() * 160 : 300 + Math.random() * 60;
+      o.type = 'square';
+      o.frequency.setValueAtTime(f, t);
+      o.frequency.exponentialRampToValueAtTime(Math.max(60, f * 0.6), t + 0.05);
+      g.gain.setValueAtTime(kind === 'item' ? 0.07 : 0.035, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + 0.08);
+    }catch(e){}
+  }
+
+  /* ---------- level build: seeded auto-generation ----------
+     A dense field of 1-hit lime tiles, with ONE groove cut into it, the groove starts at a single mouth in the bottom
+     edge, runs up, bends sideways at most a couple of times, and reaches
+     up to near the top of the field. The groove is 3 cells wide and its
+     rim — one tile of grey steel along both edges and along the field's
+     bottom edge — never breaks. Only the groove's far end is capped with
+     breakable tile, so a ball that travels all the way up breaks through
+     the end and starts carving a cavity inside the field. From below,
+     nothing can be broken at all: a ball must travel the groove first. */
+  function buildLevel(){
+    var P = PRESETS[state.preset] || PRESETS.zigzag;
+    var rows = parseInt(el('rngRows').value, 10);
+    var startBalls = parseInt(el('rngBalls').value, 10);
+    var seedVal = parseInt(el('inpSeed').value, 10);
+    if (isNaN(seedVal)) seedVal = 0;
+    state.seed = seedVal;
+    state.rows = rows;
+    state.fieldBottom = FY + rows * CH;
+    var rng = mulberry32(seedVal * 7919 + state.preset.length * 131 + 17);
+
+    var n = COLS * rows;
+    state.cells = new Uint8Array(n);   // 0 = empty, 1 = breakable (1 hit), 2 = steel (never breaks)
+    state.shades = new Float32Array(n);
+    var r, c, idx, t;
+    for (r = 0; r < rows; r++){
+      for (c = 0; c < COLS; c++){
+        idx = r * COLS + c;
+        state.shades[idx] = rng();
+        state.cells[idx] = 1;
+      }
+    }
+
+    // --- carve the groove: plan the centre line first, validate it, and
+    // only then widen it into a 3-cell groove cut into the field.
+    // The plan is built from the row budget: the climb from the bottom row
+    // to the target top row is divided among (bends + 1) vertical runs up
+    // front, so the promised number of bends ALWAYS fits the field —
+    // the old generator improvised run lengths and silently ran out of
+    // height, dropping bends it had promised. A plan is accepted only if
+    // it checks out: it ends exactly at the target row, every bend really
+    // happened, no path cell touches a non-neighbouring part of the path
+    // (the groove never brushes against itself), and the mouth column
+    // keeps a margin from both field edges so the steel rim always fits.
+    // A failed plan is discarded and re-drawn from the same seeded stream
+    // (still fully reproducible per seed); after 40 failures a plain
+    // straight groove — which always validates — is used instead. ---
+    var pathSet = new Uint8Array(n);    // centre line of the groove
+    var emptySet = new Uint8Array(n);   // the groove itself (widened line)
+    function mark(set, cc, rr){
+      if (cc < 0 || cc >= COLS || rr < 0 || rr >= rows) return;
+      set[rr * COLS + cc] = 1;
+    }
+    function traceGroove(){
+      var topTarget = Math.max(2, Math.round(rows * (P.topFrac + (rng() - 0.5) * 0.03)));
+      var dist = (rows - 1) - topTarget;
+      var maxBends = Math.min(P.bendsMax, Math.floor(dist / P.minUp) - 1);
+      if (maxBends < 0) maxBends = 0;
+      var bends = P.bendsMin >= maxBends ? maxBends
+        : P.bendsMin + Math.floor(rng() * (maxBends - P.bendsMin + 1));
+      var segCount = bends + 1;
+      // divide the climb among the vertical runs, reserving the minimum
+      // for every run still to come, so the last run can always finish
+      // exactly at the target row
+      var lens = [], remaining = dist;
+      for (var i = 0; i < segCount - 1; i++){
+        var after = segCount - 1 - i;
+        var hi = Math.min(P.maxUp, remaining - after * P.minUp);
+        var len = P.minUp + Math.floor(rng() * Math.max(1, hi - P.minUp + 1));
+        lens.push(len); remaining -= len;
+      }
+      lens.push(remaining);
+      var pc = 4 + Math.floor(rng() * (COLS - 8)); // centre column of the mouth
+      var mouthCol = pc;
+      var d = rng() < 0.5 ? -1 : 1;
+      var path = [[pc, rows - 1]];
+      var rr2 = rows - 1, bendsDone = 0;
+      for (var sIdx = 0; sIdx < segCount; sIdx++){
+        var targetRow = rr2 - lens[sIdx];
+        while (rr2 > targetRow){ rr2--; path.push([pc, rr2]); }
+        if (sIdx === segCount - 1) break;
+        if (P.dirMode === 'random') d = rng() < 0.5 ? -1 : 1;
+        var shMin = P.shiftMin, shMax = P.shiftMax;
+        if (P.dirMode === 'hook'){
+          // the hook: one long sideways run first, then a short run back
+          if (bendsDone === 0){ shMin = 10; shMax = 14; } else { shMin = 4; shMax = 6; }
+        }
+        var shift = shMin + Math.floor(rng() * (shMax - shMin + 1));
+        var npc = pc + d * shift;
+        if (npc < 3 || npc > COLS - 4){ d = -d; npc = pc + d * shift; }
+        if (npc < 3 || npc > COLS - 4) return null; // no clean fit: re-draw
+        while (pc !== npc){ pc += d; path.push([pc, rr2]); }
+        bendsDone++;
+        if (P.dirMode !== 'random') d = -d;
+      }
+      // --- validation: the plan must be exactly what the preset promises ---
+      if (rr2 !== topTarget || bendsDone !== bends) return null;
+      var seenCell = {};
+      for (var vi = 0; vi < path.length; vi++){
+        var key = path[vi][0] + ',' + path[vi][1];
+        if (seenCell[key]) return null; // the path crosses itself
+        seenCell[key] = 1;
+      }
+      for (var vj = 0; vj < path.length; vj++){
+        var vc = path[vj][0], vr = path[vj][1], nbCount = 0;
+        if (seenCell[(vc + 1) + ',' + vr]) nbCount++;
+        if (seenCell[(vc - 1) + ',' + vr]) nbCount++;
+        if (seenCell[vc + ',' + (vr + 1)]) nbCount++;
+        if (seenCell[vc + ',' + (vr - 1)]) nbCount++;
+        // endpoints have 1 neighbour, every other cell exactly 2; more
+        // means the groove runs alongside itself and the two runs (and
+        // their rims) would smear into one wide chamber
+        if (nbCount > 2) return null;
+        if (nbCount < (vj === 0 || vj === path.length - 1 ? 1 : 2)) return null;
+      }
+      return { path: path, bends: bendsDone, mouthCol: mouthCol, topRow: topTarget };
+    }
+    var groove = null;
+    for (var attempt = 0; attempt < 40 && !groove; attempt++) groove = traceGroove();
+    if (!groove){
+      // guaranteed fallback: a straight groove up the middle always fits
+      var fTop = Math.max(2, Math.round(rows * 0.10));
+      var fPath = [];
+      for (var fr = rows - 1; fr >= fTop; fr--) fPath.push([Math.floor(COLS / 2), fr]);
+      groove = { path: fPath, bends: 0, mouthCol: Math.floor(COLS / 2), topRow: fTop };
+    }
+    for (var pi = 0; pi < groove.path.length; pi++) mark(pathSet, groove.path[pi][0], groove.path[pi][1]);
+    // widen the centre line into a 3-cell groove
+    for (r = 0; r < rows; r++){
+      for (c = 0; c < COLS; c++){
+        if (!pathSet[r * COLS + c]) continue;
+        for (var dr = -1; dr <= 1; dr++) for (var dc = -1; dc <= 1; dc++) mark(emptySet, c + dc, r + dr);
+      }
+    }
+    for (idx = 0; idx < n; idx++) if (emptySet[idx]) state.cells[idx] = 0;
+    // the single mouth: the groove's span in the bottom row
+    var gMin = COLS, gMax = -1;
+    for (c = 0; c < COLS; c++){
+      if (emptySet[(rows - 1) * COLS + c]){ if (c < gMin) gMin = c; if (c > gMax) gMax = c; }
+    }
+    state.gates = [{ x0: FX + gMin * CW, x1: FX + (gMax + 1) * CW, cx: FX + (gMin + gMax + 1) * CW / 2 }];
+    // the groove's top end row (its breakable cap is restored after the rim)
+    var topRow = rows;
+    for (idx = 0; idx < n; idx++) if (emptySet[idx]){ var er = Math.floor(idx / COLS); if (er < topRow) topRow = er; }
+
+    // --- steel rim: every tile touching the groove becomes steel, so the
+    // groove is edged by exactly one tile of unbreakable grey, (both sides of the channel, and the field's bottom edge) ---
+    var dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (r = 0; r < rows; r++){
+      for (c = 0; c < COLS; c++){
+        if (!emptySet[r * COLS + c]) continue;
+        for (t = 0; t < 4; t++){
+          var nc = c + dirs[t][0], nr = r + dirs[t][1];
+          if (nc < 0 || nc >= COLS || nr < 0 || nr >= rows) continue;
+          if (!emptySet[nr * COLS + nc]) state.cells[nr * COLS + nc] = 2;
+        }
+      }
+    }
+    // the groove's far end stays breakable: the rim step above turned the
+    // tiles just past the groove's top end into steel, so put that cap row
+    // back to breakable tile — a ball that makes it all the way up the
+    // groove breaks through its end and starts carving a cavity inside
+    if (topRow > 0){
+      for (c = 0; c < COLS; c++){
+        if (!emptySet[topRow * COLS + c]) continue;
+        var capIdx = (topRow - 1) * COLS + c;
+        if (state.cells[capIdx] === 2) state.cells[capIdx] = 1;
+      }
+    }
+    // bottom row: a steel line, open only at the passage mouth
+    for (c = 0; c < COLS; c++){
+      idx = (rows - 1) * COLS + c;
+      if (!emptySet[idx]) state.cells[idx] = 2;
+    }
+    // reachability: a breakable sealed in completely by steel could never
+    // be broken, so it becomes part of the steel structure instead
+    var seen = new Uint8Array(n);
+    var stack = [];
+    for (idx = 0; idx < n; idx++){
+      if (state.cells[idx] === 0){ seen[idx] = 1; stack.push(idx); }
+    }
+    while (stack.length){
+      idx = stack.pop();
+      var cc4 = idx % COLS, rr4 = Math.floor(idx / COLS);
+      var nb = [idx - 1, idx + 1, idx - COLS, idx + COLS];
+      var ok = [cc4 > 0, cc4 < COLS - 1, rr4 > 0, rr4 < rows - 1];
+      for (t = 0; t < 4; t++){
+        if (!ok[t]) continue;
+        var ni = nb[t];
+        if (!seen[ni] && state.cells[ni] !== 2){ seen[ni] = 1; stack.push(ni); }
+      }
+    }
+    state.totalBlocks = 0;
+    for (idx = 0; idx < n; idx++){
+      if (state.cells[idx] === 1){
+        if (!seen[idx]) state.cells[idx] = 2;
+        else state.totalBlocks++;
+      }
+    }
+    state.remaining = state.totalBlocks;
+    state.meta = {
+      mouthCol: groove.mouthCol, bends: groove.bends,
+      length: groove.path.length, depth: rows - groove.topRow
+    };
+    var metaEl = el('stageMeta');
+    if (metaEl){
+      metaEl.textContent = '入口は左から' + (groove.mouthCol + 1) + '列目 ／ 曲がり' + groove.bends +
+        '回 ／ 通路' + groove.path.length + 'マス ／ ブロック' + fmtFull(state.totalBlocks) + '個';
+    }
+
+    state.balls = []; state.orbs = []; state.particles = [];
+    state.sinceOrb = 0;
+    state.time = 0; state.won = false; state.winTime = 0; state.shake = 0; state.respawnT = 0;
+    state.paddleX = W / 2; state.paddleTarget = W / 2;
+    for (var j = 0; j < startBalls; j++){
+      spawnBall(state.paddleX + (rng() - 0.5) * 150, PADDLE_Y - 26 - rng() * 110, true);
+    }
+    updateStats();
+  }
+
+  function spawnBall(x, y, initial, angle){
+    if (state.balls.length >= MAX_BALLS) return;
+    var ang = (typeof angle === 'number') ? angle
+      : (initial ? -Math.PI / 2 + (Math.random() - 0.5) * 1.2 : Math.random() * Math.PI * 2);
+    var sp = 5.4;
+    state.balls.push({
+      x: Math.max(FX + BALL_R, Math.min(FX + COLS * CW - BALL_R, x)),
+      y: Math.max(FY + BALL_R, Math.min(PADDLE_Y - BALL_R, y)),
+      vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+      splitCd: 0 // seconds until this ball may split off a steel bounce again
+    });
+  }
+
+  function ballsInside(){
+    var n = 0;
+    for (var i = 0; i < state.balls.length; i++){
+      var b = state.balls[i];
+      if (b.y < state.fieldBottom && b.x > FX && b.x < FX + COLS * CW) n++;
+    }
+    return n;
+  }
+
+  /* ---------- the growth chain: break -> item -> catch -> split ----------
+     Balls never multiply on their own. Breaking a tile sometimes drops an
+     item orb; the orb falls straight down to the paddle, passing through
+     every block on the way (blocks never stop it — otherwise an orb born
+     deep inside the field could never reach the bar at all); and the catch
+     is the trigger: at that moment every ball in play splits into two — the parent keeps flying and a twin peels off
+     at an angle, wherever the parent happens to be. So the herd grows
+     where the balls already are: inside the groove and the cavity it
+     carves past the groove's end, and once it grows in there, the
+     breakable blocks around the cavity start going all at once. */
+  function insideField(o){
+    return o.y < state.fieldBottom && o.x > FX && o.x < FX + COLS * CW;
+  }
+  function splitBall(ball){
+    if (state.balls.length >= MAX_BALLS) return;
+    var base = Math.atan2(ball.vy, ball.vx);
+    var off = (0.9 + Math.random() * 0.7) * (Math.random() < 0.5 ? 1 : -1);
+    spawnBall(ball.x, ball.y, false, base + off);
+    for (var i = 0; i < 6; i++){
+      var a = Math.random() * Math.PI * 2, s = 1 + Math.random() * 2.5;
+      state.particles.push({ x: ball.x, y: ball.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.8, size: 2 + Math.random() * 2.5, itemFx: true });
+    }
+  }
+  function dropOrb(bx, by){
+    if (state.orbs.length >= 14) return;
+    state.orbs.push({
+      x: bx, y: by, vx: (Math.random() - 0.5) * 30, vy: 20,
+      kind: '×2', color: Math.random() < 0.5 ? '#3b82f6' : '#f2762e',
+      age: 0
+    });
+  }
+  function onTileBroken(c, r, cx, cy){
+    state.remaining--; state.sinceOrb++;
+    for (var i = 0; i < 7; i++){
+      var a = Math.random() * Math.PI * 2, s = 1 + Math.random() * 3;
+      state.particles.push({ x: cx, y: cy, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 0.5, life: 1, size: 2 + Math.random() * 3 });
+    }
+    // step 1 of the chain: a broken tile sometimes drops the item
+    var chance = DROP_CHANCE[el('selSpawn').value] || 0.07;
+    if (Math.random() < chance || state.sinceOrb >= 25){ dropOrb(cx, cy); state.sinceOrb = 0; }
+    state.shake = Math.min(state.shake + 1.2, 4);
+    blip('break');
+    if (state.remaining <= 0) checkWin();
+  }
+  function catchOrb(it){
+    // step 3 of the chain: the catch triggers the split — every ball
+    // currently in play divides into two, right where it is
+    var parents = state.balls.slice();
+    for (var k = 0; k < parents.length; k++) splitBall(parents[k]);
+    state.catchFlash = 1;
+    blip('item');
+    for (var i = 0; i < 12; i++){
+      var a2 = Math.random() * Math.PI * 2, s2 = 1 + Math.random() * 3;
+      state.particles.push({ x: it.x, y: PADDLE_Y, vx: Math.cos(a2) * s2, vy: -Math.abs(Math.sin(a2) * s2) - 1, life: 0.9, size: 2.5 + Math.random() * 3, itemFx: true });
+    }
+  }
+
+  // circle vs the tile grid. Returns the resolved cell (for damage) or null.
+  // damage=true is only for balls, and only when the ball centre is inside the field.
+  function collideGrid(o, radius, damage){
+    var cMin = Math.max(0, Math.floor((o.x - radius - FX) / CW));
+    var cMax = Math.min(COLS - 1, Math.floor((o.x + radius - FX) / CW));
+    var rMin = Math.max(0, Math.floor((o.y - radius - FY) / CH));
+    var rMax = Math.min(state.rows - 1, Math.floor((o.y + radius - FY) / CH));
+    var best = null, bestD2 = Infinity;
+    for (var r = rMin; r <= rMax; r++){
+      for (var c = cMin; c <= cMax; c++){
+        if (!state.cells[r * COLS + c]) continue;
+        var tx = FX + c * CW, ty = FY + r * CH;
+        var nx = Math.max(tx, Math.min(o.x, tx + CW));
+        var ny = Math.max(ty, Math.min(o.y, ty + CH));
+        var dx = o.x - nx, dy = o.y - ny;
+        var d2 = dx * dx + dy * dy;
+        if (d2 < radius * radius && d2 < bestD2){ bestD2 = d2; best = { c: c, r: r, tx: tx, ty: ty }; }
+      }
+    }
+    if (!best) return null;
+    var left = Math.abs((o.x + radius) - best.tx), right = Math.abs((best.tx + CW) - (o.x - radius));
+    var top = Math.abs((o.y + radius) - best.ty), bot = Math.abs((best.ty + CH) - (o.y - radius));
+    var m = Math.min(left, right, top, bot);
+    var side;
+    if (m === left){ o.x = best.tx - radius - 0.1; side = 'x'; }
+    else if (m === right){ o.x = best.tx + CW + radius + 0.1; side = 'x'; }
+    else if (m === top){ o.y = best.ty - radius - 0.1; side = 'top'; }
+    else { o.y = best.ty + CH + radius + 0.1; side = 'bot'; }
+    if (damage){
+      // Breakables take exactly 1 hit — no HP, no numbers. Steel (2) never
+      // breaks: the ball only bounces off the groove's grey rim.
+      if (state.cells[best.r * COLS + best.c] === 1){
+        state.cells[best.r * COLS + best.c] = 0;
+        onTileBroken(best.c, best.r, best.tx + CW / 2, best.ty + CH / 2);
+      }
+    }
+    return side;
+  }
+
+  /* ---------- falling item orbs: step 2 of the chain ----------
+     Orbs ignore the tile grid completely: no collision, no resting on
+     ledges, no rolling toward the passage. They fall straight down
+     through breakable tiles and steel alike, so an orb dropped deep in
+     the field always reaches the bar's line — the paddle just has to
+     be standing under it. */
+  function updateOrbs(dt){
+    for (var i = state.orbs.length - 1; i >= 0; i--){
+      var it = state.orbs[i];
+      it.age += dt;
+      it.vy = Math.min(it.vy + 950 * dt, 420);
+      it.vx *= Math.pow(0.02, dt); // the sideways drift dies out at once: straight down
+      var steps = Math.max(1, Math.ceil(Math.abs(it.vy) * dt / 5));
+      var h = dt / steps;
+      for (var s = 0; s < steps; s++){
+        it.x += it.vx * h; it.y += it.vy * h;
+        if (it.x < FX + ORB_R){ it.x = FX + ORB_R; it.vx = 0; }
+        if (it.x > FX + COLS * CW - ORB_R){ it.x = FX + COLS * CW - ORB_R; it.vx = 0; }
+      }
+      // caught by the bar? -> the split triggers
+      if (it.y + ORB_R >= PADDLE_Y && it.y - ORB_R <= PADDLE_Y + PADDLE_H + 6 &&
+          Math.abs(it.x - state.paddleX) <= PADDLE_W / 2 + ORB_R - 2){
+        state.orbs.splice(i, 1); catchOrb(it); continue;
+      }
+      if (it.y - ORB_R > H + 10){ state.orbs.splice(i, 1); }
+    }
+  }
+
+  /* ---------- auto paddle ---------- */
+  function updatePaddle(dt){
+    var target = state.gates.length ? state.gates[0].cx : W / 2;
+    var i, b;
+    // most urgent orb already below the field: catching it splits the
+    // balls, so a low orb outranks a falling ball
+    var lowOrb = null;
+    for (i = 0; i < state.orbs.length; i++){
+      var o = state.orbs[i];
+      if (o.y > state.fieldBottom && (!lowOrb || o.y > lowOrb.y)) lowOrb = o;
+    }
+    // most urgent falling ball below the field
+    var bestBall = null, bestT = Infinity;
+    for (i = 0; i < state.balls.length; i++){
+      b = state.balls[i];
+      if (b.y > state.fieldBottom - 6 && b.vy > 0.4){
+        var t = (PADDLE_Y - b.y) / Math.max(0.001, b.vy);
+        if (t < bestT){ bestT = t; bestBall = b; }
+      }
+    }
+    if (lowOrb && lowOrb.y > state.fieldBottom){
+      target = lowOrb.x;
+    } else if (bestBall){
+      var landX = bestBall.x + bestBall.vx * bestT * 0.92;
+      if (ballsInside() < 3 && state.gates.length){
+        // feed the gate: always aim the rebound up the nearest shaft, so a
+        // ball can never settle into a vertical loop away from the entrance
+        var g = state.gates[0], gd = Math.abs(g.cx - landX);
+        for (i = 1; i < state.gates.length; i++){
+          var d2 = Math.abs(state.gates[i].cx - landX);
+          if (d2 < gd){ gd = d2; g = state.gates[i]; }
+        }
+        var aimX = g.cx + (Math.random() - 0.5) * 20;
+        var theta = Math.atan2(aimX - landX, Math.max(60, PADDLE_Y - state.fieldBottom));
+        theta = Math.max(-0.62, Math.min(0.62, theta));
+        target = landX - (theta / 1.05) * (PADDLE_W / 2);
+      } else {
+        // do NOT park the bar's centre under the ball: that returns it
+        // straight up, over and over. Instead, for each new target ball
+        // pick a contact point well off-centre (0.38..0.85 of the
+        // half-width, either side), so the return leaves diagonally and
+        // the herd keeps arriving at the field from changing angles.
+        if (state.aimBall !== bestBall){
+          state.aimBall = bestBall;
+          var mag = 0.38 + Math.random() * 0.47;
+          state.aimOff = (Math.random() < 0.5 ? -1 : 1) * mag;
+        }
+        target = landX - state.aimOff * (PADDLE_W / 2);
+      }
+    } else if (lowOrb){
+      target = lowOrb.x;
+    } else if (state.balls.length){
+      var low = null;
+      for (i = 0; i < state.balls.length; i++){
+        b = state.balls[i];
+        if (b.y > state.fieldBottom && (!low || b.y > low.y)) low = b;
+      }
+      if (low) target = low.x;
+    }
+    state.paddleTarget = Math.max(FX + PADDLE_W / 2, Math.min(FX + COLS * CW - PADDLE_W / 2, target));
+    var dx = state.paddleTarget - state.paddleX;
+    var maxStep = 1320 * dt;
+    state.paddleX += Math.max(-maxStep, Math.min(maxStep, dx));
+    state.paddleX = Math.max(FX + PADDLE_W / 2, Math.min(FX + COLS * CW - PADDLE_W / 2, state.paddleX));
+  }
+
+  /* ---------- ball physics ---------- */
+  function progress(){ return state.totalBlocks ? 1 - state.remaining / state.totalBlocks : 0; }
+  function moveAll(dt){
+    // endgame assist: with only a handful of tiles left, balls inside the
+    // field bend slightly toward the nearest one instead of wandering the
+    // empty cavity for minutes (invisible in the finished video)
+    if (state.remaining <= 25 && state.cells){
+      for (var hi = 0; hi < state.balls.length; hi++){
+        var hb = state.balls[hi];
+        if (hb.y >= state.fieldBottom || hb.x <= FX || hb.x >= FX + COLS * CW) continue;
+        var bd = Infinity, bx = 0, by = 0;
+        for (var ci = 0; ci < state.cells.length; ci++){
+          if (state.cells[ci] !== 1) continue;
+          var cx = FX + (ci % COLS) * CW + CW / 2, cy = FY + Math.floor(ci / COLS) * CH + CH / 2;
+          var dd = (cx - hb.x) * (cx - hb.x) + (cy - hb.y) * (cy - hb.y);
+          if (dd < bd){ bd = dd; bx = cx; by = cy; }
+        }
+        if (bd === Infinity) continue;
+        var cur = Math.atan2(hb.vy, hb.vx), want = Math.atan2(by - hb.y, bx - hb.x);
+        var diff = want - cur;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        var turn = Math.max(-1.4 * dt, Math.min(1.4 * dt, diff));
+        var na = cur + turn, sp = Math.sqrt(hb.vx * hb.vx + hb.vy * hb.vy) || 5.4;
+        hb.vx = Math.cos(na) * sp; hb.vy = Math.sin(na) * sp;
+      }
+    }
+    var baseSpeed = 335 * state.speedMul * (1 + progress() * 0.45); // late surge grows as the field thins; the bigger surge is ball count
+    var steps = Math.max(1, Math.round(baseSpeed * dt / (BALL_R * 0.55)));
+    var h = dt / steps, s, i;
+    for (s = 0; s < steps; s++){
+      for (i = state.balls.length - 1; i >= 0; i--){
+        var b = state.balls[i];
+        var cur = Math.sqrt(b.vx * b.vx + b.vy * b.vy) || 1, target = 5.4;
+        b.vx = b.vx / cur * target; b.vy = b.vy / cur * target;
+        var prevBottom = b.y + BALL_R;
+        b.x += (b.vx / target) * baseSpeed * h;
+        b.y += (b.vy / target) * baseSpeed * h;
+
+        if (b.x < FX + BALL_R){ b.x = FX + BALL_R; b.vx = Math.abs(b.vx); }
+        if (b.x > FX + COLS * CW - BALL_R){ b.x = FX + COLS * CW - BALL_R; b.vx = -Math.abs(b.vx); }
+        if (b.y < FY + BALL_R){ b.y = FY + BALL_R; b.vy = Math.abs(b.vy); }
+
+        if (b.vy > 0 && prevBottom <= PADDLE_Y + 2 && b.y + BALL_R >= PADDLE_Y &&
+            Math.abs(b.x - state.paddleX) <= PADDLE_W / 2 + BALL_R){
+          var off = Math.max(-1, Math.min(1, (b.x - state.paddleX) / (PADDLE_W / 2)));
+          var ang = off * 1.05 + (Math.random() - 0.5) * 0.05;
+          b.vx = Math.sin(ang) * target; b.vy = -Math.cos(ang) * target;
+          b.y = PADDLE_Y - BALL_R - 0.1;
+          blip('hit');
+          continue;
+        }
+        if (b.y - BALL_R > H + 8){ state.balls.splice(i, 1); continue; }
+        var side = collideGrid(b, BALL_R, true);
+        if (side === 'x') b.vx = -b.vx;
+        else if (side) b.vy = -b.vy;
+        if (side === 'x' && insideField(b)){
+          // side bounces inside the groove/cavity get a vertical nudge,
+          // so balls keep exploring along the corridor instead of settling
+          // into a horizontal ping-pong between the steel walls
+          b.vy += (Math.random() - 0.5) * 0.9;
+        }
+        if (side === 'top' || side === 'bot'){
+          // horizontal-face bounces get a sideways kick, so a ball can never
+          // settle into a straight up-down loop (below the field or in a
+          // carved vertical channel); below the field the kick points
+          // toward the gate, herding balls to the entrance. Inside the
+          // field the kick is stronger: it is what carries a ball sideways
+          // along the horizontal runs of the passage.
+          b.vx += (Math.random() - 0.5) * (insideField(b) ? 1.15 : 0.5);
+          if (b.y > state.fieldBottom && state.gates.length){
+            var gcx = state.gates[0].cx;
+            for (var gi2 = 1; gi2 < state.gates.length; gi2++){
+              if (Math.abs(state.gates[gi2].cx - b.x) < Math.abs(gcx - b.x)) gcx = state.gates[gi2].cx;
+            }
+            b.vx += (gcx >= b.x ? 1 : -1) * (0.3 + Math.random() * 0.35);
+          }
+        }
+      }
+    }
+  }
+
+  function checkWin(){
+    if (!state.won && state.remaining <= 0){
+      state.won = true; state.winTime = state.time;
+      for (var i = 0; i < 70; i++){
+        var a = Math.random() * Math.PI * 2, s = 1 + Math.random() * 4.5;
+        state.particles.push({ x: W / 2, y: H / 2 - 60, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1.4, life: 1 + Math.random() * 0.6, size: 2.5 + Math.random() * 4, confetti: true, hue: Math.floor(Math.random() * 360) });
+      }
+    }
+  }
+
+  /* ---------- render ---------- */
+  function roundRect(x, y, w, h, r){
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function draw(){
+    ctx.save();
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#101623'); g.addColorStop(1, '#0a0d13');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    if (state.shake > 0.2) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+
+    // walls: one continuous frame aligned with the block field — the side
+    // lines run from the field's top edge straight down to the floor, so
+    // the play area below the field is exactly as wide as the field itself
+    // and a ball can never appear outside the frame. The bottom stays
+    // open; the bar guards it.
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(FX, H - 6); ctx.lineTo(FX, FY); ctx.lineTo(FX + COLS * CW, FY); ctx.lineTo(FX + COLS * CW, H - 6);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(232,67,45,0.5)';
+    ctx.fillRect(FX, H - 6, COLS * CW, 2);
+
+    if (state.cells){
+      var fw = COLS * CW, fh = state.rows * CH, fb = state.fieldBottom;
+      // the carved-out space reads as pure black
+      ctx.fillStyle = '#04060a';
+      ctx.fillRect(FX, FY, fw, fh);
+      // tiles
+      for (var r = 0; r < state.rows; r++){
+        for (var c = 0; c < COLS; c++){
+          var idx = r * COLS + c, hp = state.cells[idx];
+          if (!hp) continue;
+          var sh = state.shades[idx];
+          var x = FX + c * CW, y = FY + r * CH;
+          if (hp === 2){ // steel: the passage walls and pillars — never breaks
+            ctx.fillStyle = '#5a6672';
+            ctx.fillRect(x + 0.5, y + 0.5, CW - 1, CH - 1);
+            ctx.strokeStyle = 'rgba(185,205,220,0.8)'; ctx.lineWidth = 1;
+            ctx.strokeRect(x + 1.5, y + 1.5, CW - 3, CH - 3);
+          } else { // breakable tile: 1 hit, no HP
+            ctx.fillStyle = 'hsl(82,62%,' + (46 + sh * 9) + '%)';
+            ctx.fillRect(x + 0.5, y + 0.5, CW - 1, CH - 1);
+          }
+        }
+      }
+      // frame around the field, with a gap at each gate mouth
+      ctx.strokeStyle = 'rgba(210,222,232,0.75)'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(FX, fb); ctx.lineTo(FX, FY); ctx.lineTo(FX + fw, FY); ctx.lineTo(FX + fw, fb);
+      ctx.stroke();
+      ctx.beginPath();
+      var segs = [[FX, FX + fw]];
+      for (var gi = 0; gi < state.gates.length; gi++){
+        var gx0 = state.gates[gi].x0, gx1 = state.gates[gi].x1, next = [];
+        for (var si = 0; si < segs.length; si++){
+          var a0 = segs[si][0], a1 = segs[si][1];
+          if (gx1 <= a0 || gx0 >= a1){ next.push(segs[si]); continue; }
+          if (gx0 > a0) next.push([a0, gx0]);
+          if (gx1 < a1) next.push([gx1, a1]);
+        }
+        segs = next;
+      }
+      for (var sj = 0; sj < segs.length; sj++){ ctx.moveTo(segs[sj][0], fb); ctx.lineTo(segs[sj][1], fb); }
+      ctx.stroke();
+    }
+
+    // falling item orbs
+    for (var f = 0; f < state.orbs.length; f++){
+      var it = state.orbs[f];
+      ctx.save();
+      ctx.shadowColor = it.color; ctx.shadowBlur = 12;
+      ctx.fillStyle = it.color;
+      ctx.beginPath(); ctx.arc(it.x, it.y, ORB_R, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(it.x, it.y, ORB_R - 1.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 10px "IBM Plex Mono", monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(it.kind, it.x, it.y + 0.5);
+      ctx.restore();
+    }
+
+    // particles
+    for (var p = 0; p < state.particles.length; p++){
+      var pt = state.particles[p];
+      ctx.globalAlpha = Math.max(0, Math.min(1, pt.life));
+      if (pt.confetti) ctx.fillStyle = 'hsl(' + pt.hue + ',85%,62%)';
+      else if (pt.itemFx) ctx.fillStyle = '#4ade80';
+      else ctx.fillStyle = '#c9e27a';
+      ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+    }
+    ctx.globalAlpha = 1;
+
+    // auto paddle
+    var px = state.paddleX - PADDLE_W / 2;
+    ctx.save();
+    if (state.catchFlash > 0){ ctx.shadowColor = 'rgba(74,222,128,0.9)'; ctx.shadowBlur = 18 * state.catchFlash; }
+    else { ctx.shadowColor = 'rgba(14,124,134,0.7)'; ctx.shadowBlur = 10; }
+    ctx.fillStyle = '#f2762e';
+    roundRect(px, PADDLE_Y, PADDLE_W, PADDLE_H, PADDLE_H / 2); ctx.fill(); // capsule bar
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    roundRect(px + PADDLE_W / 2 - 16, PADDLE_Y + 3, 32, PADDLE_H - 6, 5); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.font = '700 10px "IBM Plex Mono", monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText('AUTO', state.paddleX, PADDLE_Y + PADDLE_H + 5);
+
+    // balls
+    for (var k = 0; k < state.balls.length; k++){
+      var b = state.balls[k];
+      ctx.beginPath();
+      ctx.fillStyle = '#ffd83d';
+      ctx.shadowColor = 'rgba(255,216,61,0.8)'; ctx.shadowBlur = 6;
+      ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    ctx.restore();
+    drawHUD();
+    if (state.won) drawWin();
+    if (!state.running && !state.won && state.time === 0) drawIdleHint();
+  }
+
+  function drawHUD(){
+    ctx.fillStyle = 'rgba(5,8,12,0.92)';
+    ctx.fillRect(0, 0, W, HUD_H);
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    ctx.fillRect(0, HUD_H - 2, W, 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.fillRect(20, HUD_H - 14, W - 40, 5);
+    ctx.fillStyle = '#e8432d';
+    ctx.fillRect(20, HUD_H - 14, (W - 40) * progress(), 5);
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    ctx.fillStyle = '#8fa3b0';
+    ctx.font = '700 13px "Zen Kaku Gothic New", sans-serif';
+    ctx.fillText('ボール', 22, 26);
+    ctx.fillText('残りブロック', 218, 26);
+    ctx.fillText('タイム', 428, 26);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 30px "IBM Plex Mono", monospace';
+    ctx.fillText(fmt(state.balls.length), 22, 56);
+    ctx.fillStyle = state.remaining === 0 ? '#59c96b' : '#ffffff';
+    ctx.fillText(fmt(state.remaining), 218, 56);
+    ctx.font = '700 24px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(state.time.toFixed(1), 428, 56);
+  }
+
+  function drawWin(){
+    ctx.fillStyle = 'rgba(4,8,10,0.55)';
+    ctx.fillRect(0, HUD_H, W, H - HUD_H);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffd83d';
+    ctx.font = '900 44px "Zen Kaku Gothic New", sans-serif';
+    ctx.fillText('全ブロック破壊！', W / 2, H / 2 - 46);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 30px "IBM Plex Mono", monospace';
+    ctx.fillText('ALL CLEARED!', W / 2, H / 2 + 2);
+    ctx.font = '700 19px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#cfe3ec';
+    ctx.fillText(state.winTime.toFixed(1) + 's  /  ボール ' + fmt(state.balls.length) + '個', W / 2, H / 2 + 44);
+    ctx.font = '500 15px "Zen Kaku Gothic New", sans-serif';
+    ctx.fillStyle = '#9fb4c0';
+    ctx.fillText('灰色のブロックは残ります', W / 2, H / 2 + 76);
+  }
+
+  function drawIdleHint(){
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.font = '900 20px "Zen Kaku Gothic New", sans-serif';
+    ctx.fillText('▶ 再生ボタンでスタート', W / 2, H - 96);
+  }
+
+  /* ---------- loop ---------- */
+  var lastTs = null;
+  function loop(ts){
+    if (lastTs === null) lastTs = ts;
+    var dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    if (state.running && !state.won){
+      stepPhysics(dt);
+    } else if (state.won){
+      for (var p = state.particles.length - 1; p >= 0; p--){
+        var pt = state.particles[p];
+        pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.09; pt.life -= 0.02;
+        if (pt.life <= 0) state.particles.splice(p, 1);
+      }
+    }
+    draw();
+    updateStats();
+    requestAnimationFrame(loop);
+  }
+
+  function stepPhysics(dt){
+    state.time += dt;
+    updatePaddle(dt);
+    moveAll(dt);
+    updateOrbs(dt);
+    if (state.balls.length === 0 && !state.won){
+      state.respawnT += dt;
+      if (state.respawnT > 0.7){
+        state.respawnT = 0;
+        spawnBall(state.paddleX, PADDLE_Y - 24, true);
+      }
+    } else state.respawnT = 0;
+    for (var p = state.particles.length - 1; p >= 0; p--){
+      var pt = state.particles[p];
+      if (pt.confetti) continue;
+      pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.09; pt.life -= 0.03;
+      if (pt.life <= 0) state.particles.splice(p, 1);
+    }
+    if (state.catchFlash > 0) state.catchFlash -= dt * 3;
+    if (state.shake > 0) state.shake *= 0.88;
+    if (state.shake < 0.1) state.shake = 0;
+  }
+
+  function updateStats(){
+    statBalls.textContent = fmtFull(state.balls.length);
+    statBlocks.textContent = fmtFull(state.remaining);
+    statTime.textContent = state.time.toFixed(1);
+  }
+
+  /* ---------- transport ---------- */
+  function setRunning(on){
+    state.running = on;
+    playLabel.textContent = on ? '一時停止' : (state.time > 0 && !state.won ? '再開' : '再生');
+    btnPlay.querySelector('svg').innerHTML = on
+      ? '<path d="M3.5 2.5h3.4v11H3.5zM9.1 2.5h3.4v11H9.1z"/>'
+      : '<path d="M4 2.5v11l9-5.5z"/>';
+  }
+  btnPlay.addEventListener('click', function(){
+    if (state.won){ buildLevel(); setRunning(true); return; }
+    setRunning(!state.running);
+  });
+  el('btnReset').addEventListener('click', function(){ buildLevel(); setRunning(false); playLabel.textContent = '再生'; });
+  el('btnReplay').addEventListener('click', function(){ buildLevel(); setRunning(true); });
+
+  /* ---------- controls ---------- */
+  var presetBtns = document.querySelectorAll('.preset');
+  presetBtns.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      state.preset = btn.getAttribute('data-preset');
+      presetBtns.forEach(function(b){ b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+      buildLevel(); setRunning(false); playLabel.textContent = '再生';
+    });
+  });
+  function bindRange(id, out, format){
+    var r = el(id), o = el(out);
+    var upd = function(){ o.textContent = format(parseFloat(r.value)); };
+    r.addEventListener('input', upd); upd();
+    return r;
+  }
+  bindRange('rngBalls', 'outBalls', function(v){ return String(v); });
+  bindRange('rngRows', 'outRows', function(v){ return v + '段'; });
+  var speedRange = bindRange('rngSpeed', 'outSpeed', function(v){ return (v / 100).toFixed(2).replace(/0$/, '') + '×'; });
+  speedRange.addEventListener('input', function(){ state.speedMul = parseFloat(speedRange.value) / 100; });
+  state.speedMul = 1;
+  el('btnSeed').addEventListener('click', function(){
+    el('inpSeed').value = Math.floor(Math.random() * 90000000) + 10000000;
+    buildLevel(); setRunning(false); playLabel.textContent = '再生';
+  });
+
+  /* ---------- recording ---------- */
+  var recorder = null, recChunks = [], recStream = null;
+  var btnRec = el('btnRec'), recLabel = el('recLabel'), recNote = el('recNote'), dlLink = el('dlLink');
+  function recSupported(){ return typeof MediaRecorder !== 'undefined' && canvas.captureStream; }
+  if (!recSupported()){ btnRec.disabled = true; recLabel.textContent = 'このブラウザは録画に未対応です'; }
+  btnRec.addEventListener('click', function(){
+    if (recorder && recorder.state === 'recording'){ recorder.stop(); return; }
+    if (!recSupported()) return;
+    recChunks = [];
+    recStream = canvas.captureStream(60);
+    var mime = '';
+    var candidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    for (var i = 0; i < candidates.length; i++){ if (MediaRecorder.isTypeSupported(candidates[i])){ mime = candidates[i]; break; } }
+    try{
+      recorder = new MediaRecorder(recStream, mime ? { mimeType: mime, videoBitsPerSecond: 8 * 1000 * 1000 } : undefined);
+    }catch(e){
+      recNote.textContent = '録画を開始できませんでした。別のブラウザでお試しください。';
+      return;
+    }
+    recorder.ondataavailable = function(ev){ if (ev.data && ev.data.size) recChunks.push(ev.data); };
+    recorder.onstop = function(){
+      var blob = new Blob(recChunks, { type: 'video/webm' });
+      dlLink.href = URL.createObjectURL(blob);
+      dlLink.download = 'block-breaker_' + state.preset + '_seed' + state.seed + '.webm';
+      dlLink.classList.add('show');
+      recLabel.textContent = '録画する（WebM）';
+      btnRec.classList.remove('on');
+      recNote.textContent = '録画が終わりました。下のボタンから保存できます（' + Math.max(1, Math.round(blob.size / 1024)) + ' KB）。';
+      if (recStream){ recStream.getTracks().forEach(function(t){ t.stop(); }); recStream = null; }
+    };
+    recorder.start(250);
+    btnRec.classList.add('on');
+    recLabel.textContent = '録画を止める';
+    recNote.textContent = '録画中… 再生して、終わったらもう一度押してください。';
+    dlLink.classList.remove('show');
+    if (!state.running && !state.won) setRunning(true);
+  });
+
+  buildLevel();
+  setRunning(false);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

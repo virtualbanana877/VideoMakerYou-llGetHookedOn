@@ -1,0 +1,1083 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>陣取りペイントメーカー</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#eef1f8; --panel:#ffffff; --ink:#17203a; --sub:#5b6a8c;
+    --line:#d9e0f0; --accent:#ff4757; --accent-ink:#fff;
+    --chip:#eef1f8; --chip-on:#17203a; --chip-on-ink:#fff;
+    --shadow:0 18px 44px rgba(23,32,58,.18);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#070d1f; --panel:#101a33; --ink:#eef2ff; --sub:#93a3c7;
+      --line:#22315a; --accent:#ff4757;
+      --chip:#18264a; --chip-on:#eef2ff; --chip-on-ink:#101a33;
+      --shadow:0 18px 44px rgba(0,0,0,.5);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button{font:inherit;cursor:pointer;min-height:40px}
+  .wrap{
+    max-width:1060px;margin:0 auto;padding:18px 14px 34px;
+    display:grid;grid-template-columns:minmax(0,470px) minmax(0,400px);
+    gap:26px;justify-content:center;align-items:start;
+  }
+  @media (max-width:900px){
+    .wrap{grid-template-columns:minmax(0,470px);gap:18px;padding-top:12px}
+  }
+  .stage-col{position:sticky;top:12px}
+  @media (max-width:900px){.stage-col{position:static}}
+  canvas#stage{
+    display:block;width:100%;aspect-ratio:9/16;height:auto;
+    border-radius:20px;box-shadow:var(--shadow);background:#0b1226;
+  }
+  .status{
+    margin:10px 2px 0;font-size:14px;font-weight:700;color:var(--sub);
+    text-align:center;min-height:1.5em;
+  }
+  .transport{display:flex;gap:8px;margin-top:10px}
+  .transport button{
+    flex:1;border:1px solid var(--line);background:var(--panel);color:var(--ink);
+    border-radius:999px;font-weight:800;font-size:15px;padding:8px 6px;
+  }
+  .transport button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .transport button:active{transform:translateY(1px)}
+  .panel{display:flex;flex-direction:column;gap:14px}
+  .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:18px;
+    padding:16px 16px 14px;
+  }
+  .card h2{margin:0 0 4px;font-size:16px;font-weight:800}
+  .card p.hint{margin:0 0 12px;font-size:12.5px;color:var(--sub);line-height:1.55;font-weight:500}
+  .row{display:flex;align-items:center;gap:10px;margin:10px 0}
+  .row label{flex:0 0 104px;font-size:13.5px;font-weight:700}
+  .row .val{flex:0 0 58px;text-align:right;font-size:13.5px;font-weight:800;font-variant-numeric:tabular-nums}
+  input[type=range]{flex:1;accent-color:var(--accent);min-height:36px;margin:0;min-width:0}
+  .seg{display:flex;gap:6px;flex-wrap:wrap}
+  .seg button{
+    flex:1 1 auto;border:1px solid var(--line);background:var(--chip);color:var(--ink);
+    border-radius:999px;font-weight:800;font-size:13.5px;padding:7px 10px;white-space:nowrap;
+  }
+  .seg button[aria-pressed="true"]{background:var(--chip-on);color:var(--chip-on-ink);border-color:var(--chip-on)}
+  .seg-label{font-size:13.5px;font-weight:700;margin:12px 0 6px}
+  .seg-label:first-of-type{margin-top:2px}
+  .seg-label small{color:var(--sub);font-weight:500;font-size:12px;margin-left:6px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chips button{
+    border:1px solid var(--line);background:var(--chip);color:var(--ink);
+    border-radius:999px;font-weight:700;font-size:13px;padding:6px 12px;min-height:38px;
+  }
+  .switch-row{display:flex;align-items:center;gap:10px;margin:12px 0 2px}
+  .switch-row label{flex:1;font-size:13.5px;font-weight:700;line-height:1.45}
+  .switch-row label small{display:block;color:var(--sub);font-weight:500;font-size:12px}
+  .switch{position:relative;flex:0 0 auto;width:54px;height:36px}
+  .switch input{position:absolute;inset:0;margin:0;cursor:pointer;appearance:none;-webkit-appearance:none;background:transparent;border:none;z-index:1}
+  .switch .track{
+    position:absolute;inset:3px 0;border-radius:999px;background:var(--chip);
+    border:1px solid var(--line);transition:background .15s;pointer-events:none;
+  }
+  .switch .track::after{
+    content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;
+    background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:left .15s;
+  }
+  .switch input:checked + .track{background:var(--accent);border-color:var(--accent)}
+  .switch input:checked + .track::after{left:26px}
+  .switch input:focus-visible + .track{outline:2px solid var(--accent);outline-offset:2px}
+  .seed-row{display:flex;gap:8px;align-items:center;margin-top:12px}
+  .seed-row label{flex:0 0 104px;font-size:13.5px;font-weight:700}
+  .seed-row input{
+    flex:1;min-width:0;min-height:40px;border:1px solid var(--line);border-radius:10px;
+    background:var(--chip);color:var(--ink);font:inherit;font-weight:700;padding:6px 10px;
+  }
+  .seed-row button{
+    border:1px solid var(--line);background:var(--chip);color:var(--ink);
+    border-radius:10px;font-weight:800;padding:6px 12px;
+  }
+  .rec-btn{
+    width:100%;border:none;border-radius:999px;background:#e5323e;color:#fff;
+    font-weight:800;font-size:15.5px;padding:11px 10px;
+  }
+  .rec-btn.recording{background:var(--chip-on);color:var(--chip-on-ink)}
+  .ghost-btn{
+    width:100%;margin-top:8px;border:1px solid var(--line);background:var(--chip);
+    color:var(--ink);border-radius:999px;font-weight:800;font-size:14px;padding:9px 10px;
+  }
+  .dl{display:none;margin-top:12px;text-align:center}
+  .dl.show{display:block}
+  .dl video{width:180px;aspect-ratio:9/16;border-radius:12px;background:#0b1226}
+  .dl a{
+    display:inline-block;margin-top:8px;padding:10px 18px;border-radius:999px;
+    background:var(--accent);color:var(--accent-ink);font-weight:800;text-decoration:none;font-size:14px;
+  }
+  .note{font-size:12px;color:var(--sub);line-height:1.6;margin:10px 0 0;font-weight:500}
+  @media (prefers-reduced-motion: reduce){
+    .transport button:active{transform:none}
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <section class="stage-col" aria-label="陣取りペイントステージ">
+    <canvas id="stage" width="720" height="1280" role="img"
+      aria-label="色の玉が跳ね回り、通ったマスを自分の色に塗り替え合う陣取りペイントのシミュレーション"></canvas>
+    <p class="status" id="status" aria-live="polite"></p>
+    <div class="transport">
+      <button id="btnPlay" class="primary" type="button">⏸ 一時停止</button>
+      <button id="btnRestart" type="button">↺ 最初から</button>
+      <button id="btnNewSeed" type="button">🎲 新しい対戦</button>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="メーカー設定">
+    <div class="card">
+      <h2>おすすめの組み合わせ</h2>
+      <p class="hint">押すと設定がまとめて切り替わります。</p>
+      <div class="chips" id="presets">
+        <button type="button" data-p="standard">定番対決</button>
+        <button type="button" data-p="brawl">4チーム大乱闘</button>
+        <button type="button" data-p="blank">白紙から</button>
+        <button type="button" data-p="speed">30秒スピード勝負</button>
+        <button type="button" data-p="slow">じっくり120秒</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>対戦のつくり</h2>
+      <p class="hint">玉が通ったマスを塗り替えます。時間切れで面積の多いチームが勝ち、90%塗り切るとその場で決着します。</p>
+      <div class="seg-label">チーム数</div>
+      <div class="seg" id="segTeams" role="group" aria-label="チーム数">
+        <button type="button" data-v="2" aria-pressed="true">2チーム</button>
+        <button type="button" data-v="3" aria-pressed="false">3チーム</button>
+        <button type="button" data-v="4" aria-pressed="false">4チーム</button>
+      </div>
+      <div class="seg-label">色テーマ</div>
+      <div class="seg" id="segPalette" role="group" aria-label="色テーマ">
+        <button type="button" data-v="standard" aria-pressed="true">定番</button>
+        <button type="button" data-v="candy" aria-pressed="false">キャンディ</button>
+        <button type="button" data-v="neon" aria-pressed="false">ネオン</button>
+        <button type="button" data-v="sunset" aria-pressed="false">夕焼け</button>
+      </div>
+      <div class="row">
+        <label for="balls">玉の数<small style="display:block;color:var(--sub);font-weight:500;font-size:11.5px">1チームあたり</small></label>
+        <input type="range" id="balls" min="1" max="5" step="1" value="1">
+        <span class="val" id="ballsVal">1個</span>
+      </div>
+      <div class="row">
+        <label for="speed">玉の速さ</label>
+        <input type="range" id="speed" min="260" max="760" step="20" value="500">
+        <span class="val" id="speedVal">標準</span>
+      </div>
+      <div class="row">
+        <label for="ballSize">玉の大きさ</label>
+        <input type="range" id="ballSize" min="12" max="30" step="1" value="19">
+        <span class="val" id="ballSizeVal">ふつう</span>
+      </div>
+      <div class="seg-label">マスの細かさ</div>
+      <div class="seg" id="segCols" role="group" aria-label="マスの細かさ">
+        <button type="button" data-v="36" aria-pressed="false">あらい</button>
+        <button type="button" data-v="54" aria-pressed="true">標準</button>
+        <button type="button" data-v="72" aria-pressed="false">細かい</button>
+        <button type="button" data-v="108" aria-pressed="false">極細</button>
+      </div>
+      <div class="seg-label">最初の状態</div>
+      <div class="seg" id="segInit" role="group" aria-label="最初の状態">
+        <button type="button" data-v="split" aria-pressed="true">陣地分け</button>
+        <button type="button" data-v="blank" aria-pressed="false">白紙から</button>
+        <button type="button" data-v="random" aria-pressed="false">ランダム模様</button>
+      </div>
+      <div class="seg-label">制限時間</div>
+      <div class="seg" id="segTime" role="group" aria-label="制限時間">
+        <button type="button" data-v="30" aria-pressed="false">30秒</button>
+        <button type="button" data-v="60" aria-pressed="true">60秒</button>
+        <button type="button" data-v="90" aria-pressed="false">90秒</button>
+        <button type="button" data-v="120" aria-pressed="false">120秒</button>
+      </div>
+      <div class="seg-label">加速<small>時間とともに速く・大きくなります</small></div>
+      <div class="seg" id="segAccel" role="group" aria-label="加速">
+        <button type="button" data-v="none" aria-pressed="false">なし</button>
+        <button type="button" data-v="gentle" aria-pressed="true">ゆるやか</button>
+        <button type="button" data-v="fierce" aria-pressed="false">はげしい</button>
+      </div>
+      <div class="seg-label">再生速度</div>
+      <div class="seg" id="segRate" role="group" aria-label="再生速度">
+        <button type="button" data-v="1" aria-pressed="true">×1</button>
+        <button type="button" data-v="2" aria-pressed="false">×2</button>
+        <button type="button" data-v="4" aria-pressed="false">×4</button>
+      </div>
+      <div class="switch-row">
+        <label for="collide">玉同士ぶつかる<small>当たると跳ね返ります</small></label>
+        <span class="switch"><input type="checkbox" id="collide" checked><span class="track"></span></span>
+      </div>
+      <div class="switch-row">
+        <label for="handicap">逆転ハンデ<small>負けているチームほど太く塗れます</small></label>
+        <span class="switch"><input type="checkbox" id="handicap"><span class="track"></span></span>
+      </div>
+      <div class="seed-row">
+        <label for="seed">シード</label>
+        <input type="number" id="seed" inputmode="numeric">
+        <button type="button" id="btnSeedApply">この対戦</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>動画にする</h2>
+      <p class="hint">押すと最初から再生し、決着後に自動で止まります（9:16・WebM）。</p>
+      <button class="rec-btn" id="btnRec" type="button">● 録画しながら最初から</button>
+      <button class="ghost-btn" id="btnPng" type="button">今の画面を画像で保存</button>
+      <div class="dl" id="dlBox">
+        <video id="recPreview" controls playsinline loop muted></video><br>
+        <a id="recLink" href="#" download="jintori-paint.webm">録画をダウンロード</a>
+      </div>
+      <p class="note" id="recNote"></p>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ============ 基本定数 ============ */
+var PALETTES = {
+  standard: [
+    { name:"あか",   color:"#ff4757", dark:"#c81e3a" },
+    { name:"あお",   color:"#3ba7ff", dark:"#1663c7" },
+    { name:"みどり", color:"#2ed573", dark:"#15914b" },
+    { name:"きいろ", color:"#ffc312", dark:"#d9930d" }
+  ],
+  candy: [
+    { name:"ピンク",   color:"#ff6bce", dark:"#d13d9e" },
+    { name:"ミント",   color:"#2ee6a8", dark:"#0da678" },
+    { name:"むらさき", color:"#a55eea", dark:"#7d3fc4" },
+    { name:"レモン",   color:"#f9e04b", dark:"#c9a90f" }
+  ],
+  neon: [
+    { name:"ネオンピンク", color:"#ff2e88", dark:"#c4005f" },
+    { name:"シアン",       color:"#00e5ff", dark:"#0091b3" },
+    { name:"ライム",       color:"#76ff03", dark:"#43a047" },
+    { name:"オレンジ",     color:"#ff9100", dark:"#c66900" }
+  ],
+  sunset: [
+    { name:"あかね",   color:"#e84118", dark:"#b02a0e" },
+    { name:"だいだい", color:"#ff7f50", dark:"#d3542a" },
+    { name:"きん",     color:"#fbc531", dark:"#c98f0a" },
+    { name:"むらさき", color:"#8c7ae6", dark:"#6450b8" }
+  ]
+};
+var NEUTRAL = { name:"白紙", color:"#33415e", dark:"#232f47" };
+
+var VW = 720, VH = 1280;
+var AX = 36, AY = 244, AW = 648, AH = 756;   // アリーナ(ローカル座標 0..AW, 0..AH)
+
+var canvas = document.getElementById("stage");
+var ctx = canvas.getContext("2d");
+var tileCanvas = document.createElement("canvas");
+tileCanvas.width = AW; tileCanvas.height = AH;
+var tctx = tileCanvas.getContext("2d");
+
+/* ============ 設定 ============ */
+var cfg = {
+  teams:2, palette:"standard", balls:1, speed:500, ballR:19,
+  cols:54, init:"split", timeLimit:60, accel:"gentle", rate:1,
+  collide:true, handicap:false, seed:20261212
+};
+function teamDef(t){ return PALETTES[cfg.palette][t]; }
+
+/* ============ 状態 ============ */
+var grid = null, cols = 54, rows = 63, cell = 12, shadeIdx = null;
+var counts = [0,0,0,0], neutralCount = 0, totalCells = 1;
+var balls = [], particles = [], confetti = [];
+var elapsed = 0, playing = true, finished = false;
+var winner = -1, isDraw = false, finishReason = "";
+var leader = -1, reversals = 0, milestones = [{},{},{},{}];
+var blankAnnounced = false, last10Announced = false;
+var toast = null;                 // {text,color,bornReal}
+var lastToastAt = -9999;
+var shareHistory = [];                 // {t, s:[share,...]}
+var lastSample = -1;
+var simRng = null, curR = 19;
+var shadeTable = [];              // [team or 4=neutral][8 shades]
+
+function mulberry(seed){
+  var s = seed | 0;
+  return function(){
+    s = s + 0x6D2B79F5 | 0;
+    var t = Math.imul(s ^ s >>> 15, 1 | s);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function hexRgb(hex){
+  return [parseInt(hex.slice(1,3),16), parseInt(hex.slice(3,5),16), parseInt(hex.slice(5,7),16)];
+}
+function shadeColor(hex, f){
+  var c = hexRgb(hex);
+  var out = c.map(function(v){
+    var nv = f < 1 ? v * f : v + (255 - v) * (f - 1);
+    return Math.max(0, Math.min(255, Math.round(nv)));
+  });
+  return "rgb(" + out[0] + "," + out[1] + "," + out[2] + ")";
+}
+function buildShadeTable(){
+  var factors = [0.86,0.90,0.94,0.97,1.0,1.04,1.08,1.13];
+  shadeTable = [];
+  for(var t=0;t<4;t++){
+    shadeTable.push(factors.map(function(f){ return shadeColor(teamDef(t).color, f); }));
+  }
+  shadeTable.push(factors.map(function(f){ return shadeColor(NEUTRAL.color, f); }));
+}
+function share(t){ return counts[t] / totalCells; }
+function sharePct(t){ return share(t) * 100; }
+
+/* ============ タイル描画(オフスクリーン) ============ */
+function paintCell(gx, gy){
+  var v = grid[gy*cols+gx];
+  var table = shadeTable[v < 0 ? 4 : v];
+  tctx.fillStyle = table[shadeIdx[gy*cols+gx]];
+  var gap = cell >= 9 ? 1 : 0.5;
+  tctx.fillRect(gx*cell + gap/2, gy*cell + gap/2, cell - gap, cell - gap);
+}
+function repaintAllTiles(){
+  tctx.fillStyle = "#0a1122";
+  tctx.fillRect(0,0,AW,AH);
+  for(var gy=0;gy<rows;gy++) for(var gx=0;gx<cols;gx++) paintCell(gx,gy);
+}
+
+/* ============ 対戦の生成 ============ */
+function regionOf(t){
+  // チームごとの初期陣地(割合座標)
+  if(cfg.teams === 2) return t===0 ? [0,0,0.5,1] : [0.5,0,1,1];
+  if(cfg.teams === 3) return [t/3, 0, (t+1)/3, 1];
+  return [ (t%2)*0.5, ((t/2)|0)*0.5, (t%2)*0.5+0.5, ((t/2)|0)*0.5+0.5 ];
+}
+function splitTeamAt(fx, fy){
+  if(cfg.teams === 2) return fx < 0.5 ? 0 : 1;
+  if(cfg.teams === 3) return Math.min(2, (fx*3)|0);
+  return (fy < 0.5 ? 0 : 2) + (fx < 0.5 ? 0 : 1);
+}
+
+function reset(seed){
+  cfg.seed = seed;
+  document.getElementById("seed").value = seed;
+  simRng = mulberry(seed);
+  cols = cfg.cols; cell = AW / cols; rows = Math.round(AH / cell);
+  totalCells = cols * rows;
+  grid = new Int8Array(totalCells);
+  shadeIdx = new Uint8Array(totalCells);
+  for(var gy=0;gy<rows;gy++) for(var gx=0;gx<cols;gx++){
+    var h = (gx*73856093) ^ (gy*19349663);
+    shadeIdx[gy*cols+gx] = ((h >>> 8) % 8 + 8) % 8;
+  }
+  counts = [0,0,0,0]; neutralCount = 0;
+  if(cfg.init === "random"){
+    var bag = [];
+    for(var i=0;i<totalCells;i++) bag.push(i % cfg.teams);
+    for(var j=bag.length-1;j>0;j--){
+      var k = (simRng()*(j+1))|0, tmp = bag[j]; bag[j] = bag[k]; bag[k] = tmp;
+    }
+    for(var m=0;m<totalCells;m++){ grid[m] = bag[m]; counts[bag[m]]++; }
+  }else{
+    for(var y=0;y<rows;y++) for(var x=0;x<cols;x++){
+      var v = cfg.init === "blank" ? -1 : splitTeamAt((x+0.5)/cols, (y+0.5)/rows);
+      grid[y*cols+x] = v;
+      if(v < 0) neutralCount++; else counts[v]++;
+    }
+  }
+  buildShadeTable();
+  repaintAllTiles();
+
+  // 玉の配置: 自陣の中心付近から中央方向へ
+  balls = [];
+  var offsets = [[0,0],[-0.20,-0.20],[0.20,0.20],[-0.20,0.20],[0.20,-0.20]];
+  for(var t=0;t<cfg.teams;t++){
+    var reg = regionOf(t);
+    var rcx = (reg[0]+reg[2])/2*AW, rcy = (reg[1]+reg[3])/2*AH;
+    var rw = (reg[2]-reg[0])*AW, rh = (reg[3]-reg[1])*AH;
+    for(var b=0;b<cfg.balls;b++){
+      var off = offsets[b % offsets.length];
+      var px = rcx + off[0]*rw + (simRng()-0.5)*36;
+      var py = rcy + off[1]*rh + (simRng()-0.5)*36;
+      px = Math.max(cfg.ballR+2, Math.min(AW-cfg.ballR-2, px));
+      py = Math.max(cfg.ballR+2, Math.min(AH-cfg.ballR-2, py));
+      var ang = Math.atan2(AH/2-py, AW/2-px) + (simRng()-0.5)*1.5;
+      var vx = Math.cos(ang), vy = Math.sin(ang);
+      if(Math.abs(vx) < 0.30) vx = (vx < 0 ? -0.30 : 0.30);
+      if(Math.abs(vy) < 0.30) vy = (vy < 0 ? -0.30 : 0.30);
+      var mm = Math.hypot(vx,vy); vx/=mm; vy/=mm;
+      balls.push({ x:px, y:py, vx:vx, vy:vy, t:t, sf:0.94+simRng()*0.12 });
+    }
+  }
+
+  elapsed = 0; finished = false; winner = -1; isDraw = false; finishReason = "";
+  curR = cfg.ballR;
+  leader = -1; reversals = 0; milestones = [{},{},{},{}];
+  blankAnnounced = cfg.init !== "blank"; last10Announced = false;
+  particles = []; confetti = []; toast = null; lastToastAt = -9999;
+  shareHistory = []; lastSample = -1;
+  sampleHistory(true);
+  playing = true; syncPlayBtn(); updateStatus();
+}
+function sampleHistory(force){
+  if(force || elapsed - lastSample >= 0.25){
+    var s = [];
+    for(var t=0;t<cfg.teams;t++) s.push(share(t));
+    shareHistory.push({ t:elapsed, s:s });
+    lastSample = elapsed;
+  }
+}
+function showToast(text, color, force){
+  var now = performance.now();
+  if(!force && now - lastToastAt < 2600) return;
+  lastToastAt = now;
+  toast = { text:text, color:color, bornReal:now };
+}
+
+/* ============ シミュレーション ============ */
+function rotate(b, a){
+  var c = Math.cos(a), s = Math.sin(a);
+  var x = b.vx*c - b.vy*s;
+  b.vy = b.vx*s + b.vy*c; b.vx = x;
+  var m = Math.hypot(b.vx,b.vy) || 1; b.vx/=m; b.vy/=m;
+}
+function paintAt(b, brush){
+  var x0 = Math.max(0, Math.floor((b.x-brush)/cell));
+  var x1 = Math.min(cols-1, Math.floor((b.x+brush)/cell));
+  var y0 = Math.max(0, Math.floor((b.y-brush)/cell));
+  var y1 = Math.min(rows-1, Math.floor((b.y+brush)/cell));
+  for(var gy=y0;gy<=y1;gy++) for(var gx=x0;gx<=x1;gx++){
+    var cx = (gx+0.5)*cell, cy = (gy+0.5)*cell;
+    var dx = cx-b.x, dy = cy-b.y;
+    if(dx*dx+dy*dy > brush*brush) continue;
+    var idx = gy*cols+gx, old = grid[idx];
+    if(old === b.t) continue;
+    grid[idx] = b.t;
+    if(old < 0) neutralCount--; else counts[old]--;
+    counts[b.t]++;
+    paintCell(gx,gy);
+    if(old >= 0 && particles.length < 220 && Math.random() < 0.10){
+      particles.push({
+        x:cx, y:cy, vx:(Math.random()-0.5)*70, vy:-30-Math.random()*60,
+        life:1, color:teamDef(b.t).color, r:2.5+Math.random()*3
+      });
+    }
+  }
+}
+function currentLeader(){
+  var best = -1, bestShare = -1, second = -1;
+  for(var t=0;t<cfg.teams;t++){
+    var s = share(t);
+    if(s > bestShare){ second = bestShare; bestShare = s; best = t; }
+    else if(s > second){ second = s; }
+  }
+  // 0.4ポイント以上の差がついた時だけ「リード」とみなす
+  return (bestShare - second > 0.004) ? best : -1;
+}
+function finish(reason){
+  finished = true; finishReason = reason;
+  var best = -1, bestCount = -1, tie = false;
+  for(var t=0;t<cfg.teams;t++){
+    if(counts[t] > bestCount){ bestCount = counts[t]; best = t; tie = false; }
+    else if(counts[t] === bestCount){ tie = true; }
+  }
+  winner = best; isDraw = tie;
+  sampleHistory(true);
+  var colors = tie ? ["#eef2ff","#93a3c7"] :
+    [teamDef(best).color, teamDef(best).color, "#ffffff"];
+  for(var k=0;k<140;k++){
+    confetti.push({
+      x:Math.random()*AW, y:-20-Math.random()*280,
+      vx:(Math.random()-0.5)*90, vy:60+Math.random()*150,
+      rot:Math.random()*Math.PI, vr:(Math.random()-0.5)*9,
+      w:7+Math.random()*7, h:4+Math.random()*5,
+      color:colors[(Math.random()*colors.length)|0], life:1
+    });
+  }
+  updateStatus(); syncPlayBtn();
+  if(recording) setTimeout(stopRecording, 2800);
+}
+
+function step(dt){
+  if(!finished) elapsed += dt;
+  var f = Math.min(1, elapsed / cfg.timeLimit);
+  var accelMul = cfg.accel==="none" ? 1 : cfg.accel==="gentle" ? 1+0.7*f : 1+1.4*f;
+  var growMul  = cfg.accel==="none" ? 1 : cfg.accel==="gentle" ? 1+0.35*f : 1+0.6*f;
+  var speed = cfg.speed * accelMul * (finished ? 0.3 : 1);
+  curR = cfg.ballR * growMul;
+  var i, b;
+
+  for(i=0;i<balls.length;i++){
+    b = balls[i];
+    var v = speed * b.sf;
+    b.x += b.vx*v*dt; b.y += b.vy*v*dt;
+    if(b.x < curR){ b.x = curR; b.vx = Math.abs(b.vx); rotate(b,(simRng()-0.5)*0.055); }
+    if(b.x > AW-curR){ b.x = AW-curR; b.vx = -Math.abs(b.vx); rotate(b,(simRng()-0.5)*0.055); }
+    if(b.y < curR){ b.y = curR; b.vy = Math.abs(b.vy); rotate(b,(simRng()-0.5)*0.055); }
+    if(b.y > AH-curR){ b.y = AH-curR; b.vy = -Math.abs(b.vy); rotate(b,(simRng()-0.5)*0.055); }
+  }
+  if(cfg.collide){
+    for(i=0;i<balls.length;i++) for(var j=i+1;j<balls.length;j++){
+      var a = balls[i], c = balls[j];
+      var dx = c.x-a.x, dy = c.y-a.y, d2 = dx*dx+dy*dy, minD = curR*2;
+      if(d2 >= minD*minD || d2 === 0) continue;
+      var d = Math.sqrt(d2), nx = dx/d, ny = dy/d, ov = (minD-d)/2;
+      a.x -= nx*ov; a.y -= ny*ov; c.x += nx*ov; c.y += ny*ov;
+      var va = a.vx*nx + a.vy*ny, vc = c.vx*nx + c.vy*ny;
+      if(va - vc > 0){
+        a.vx += (vc-va)*nx; a.vy += (vc-va)*ny;
+        c.vx += (va-vc)*nx; c.vy += (va-vc)*ny;
+        var ma = Math.hypot(a.vx,a.vy)||1; a.vx/=ma; a.vy/=ma;
+        var mc = Math.hypot(c.vx,c.vy)||1; c.vx/=mc; c.vy/=mc;
+      }
+    }
+  }
+  if(!finished){
+    var avg = 1 / cfg.teams;
+    for(i=0;i<balls.length;i++){
+      b = balls[i];
+      var brush = curR;
+      if(cfg.handicap){
+        var adj = (avg - share(b.t)) * 1.2;
+        brush = curR * (1 + Math.max(-0.18, Math.min(0.30, adj)));
+      }
+      paintAt(b, brush);
+    }
+  }
+
+  for(i=particles.length-1;i>=0;i--){
+    var p = particles[i];
+    p.x += p.vx*dt; p.y += p.vy*dt; p.vy += 160*dt; p.life -= dt*2.2;
+    if(p.life <= 0) particles.splice(i,1);
+  }
+  for(i=confetti.length-1;i>=0;i--){
+    var cf = confetti[i];
+    cf.x += cf.vx*dt; cf.y += cf.vy*dt; cf.vy += 260*dt; cf.rot += cf.vr*dt; cf.life -= dt*0.32;
+    if(cf.life <= 0 || cf.y > AH+30) confetti.splice(i,1);
+  }
+
+  if(finished) return;
+  sampleHistory(false);
+
+  // --- イベント ---
+  if(!blankAnnounced && neutralCount === 0){
+    blankAnnounced = true;
+    showToast("全マス塗れた！ ここから上塗り合戦", "#eef2ff", true);
+  }
+  var nowLeader = currentLeader();
+  if(nowLeader >= 0 && leader >= 0 && nowLeader !== leader && elapsed > 4){
+    reversals++;
+    showToast("逆転！ " + teamDef(nowLeader).name + "チームがリード", teamDef(nowLeader).color);
+  }
+  if(nowLeader >= 0) leader = nowLeader;
+
+  if(nowLeader >= 0){
+    var pct = sharePct(nowLeader);
+    [60,70,80].forEach(function(th){
+      if(pct >= th && !milestones[nowLeader][th]){
+        milestones[nowLeader][th] = true;
+        showToast(teamDef(nowLeader).name + "チーム " + th + "%突破！", teamDef(nowLeader).color);
+      }
+      if(pct < th - 7) milestones[nowLeader][th] = false;
+    });
+  }
+  var remain = cfg.timeLimit - elapsed;
+  if(!last10Announced && remain <= 10 && cfg.timeLimit > 10){
+    last10Announced = true;
+    showToast("残り10秒！", "#ff4757", true);
+  }
+
+  // --- 決着 ---
+  var top = 0;
+  for(var t=0;t<cfg.teams;t++) top = Math.max(top, share(t));
+  if(top >= 0.90 && elapsed > 5) finish("paintout");
+  else if(elapsed >= cfg.timeLimit){ elapsed = cfg.timeLimit; finish("time"); }
+}
+
+/* ============ 描画 ============ */
+function rr(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+function fmtTime(s){
+  s = Math.max(0, Math.ceil(s));
+  var m = (s/60)|0, ss = s%60;
+  return m + ":" + ("0"+ss).slice(-2);
+}
+function drawBallIcon(x, y, r, t){
+  ctx.beginPath(); ctx.arc(x,y,r+3,0,Math.PI*2);
+  ctx.fillStyle = "#ffffff"; ctx.fill();
+  var grad = ctx.createRadialGradient(x-r*0.35,y-r*0.4,r*0.15, x,y,r);
+  grad.addColorStop(0, "#ffffff");
+  grad.addColorStop(0.3, teamDef(t).color);
+  grad.addColorStop(1, teamDef(t).dark);
+  ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2);
+  ctx.fillStyle = grad; ctx.fill();
+  ctx.beginPath(); ctx.arc(x-r*0.34,y-r*0.42,r*0.20,0,Math.PI*2);
+  ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.fill();
+}
+
+function draw(){
+  var bg = ctx.createLinearGradient(0,0,0,VH);
+  bg.addColorStop(0,"#0d1730"); bg.addColorStop(1,"#070d1f");
+  ctx.fillStyle = bg; ctx.fillRect(0,0,VW,VH);
+  ctx.fillStyle = "rgba(255,255,255,.05)";
+  for(var gx=24;gx<VW;gx+=48) for(var gy=24;gy<VH;gy+=48){
+    ctx.beginPath(); ctx.arc(gx,gy,2,0,Math.PI*2); ctx.fill();
+  }
+
+  // タイトル + 残り時間
+  var remain = Math.max(0, cfg.timeLimit - elapsed);
+  var urgent = !finished && remain <= 10.5 && cfg.timeLimit > 10;
+  ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  ctx.fillStyle = "#eef2ff";
+  ctx.font = "800 37px 'M PLUS Rounded 1c',sans-serif";
+  ctx.fillText("陣取りペイント", 36, 44);
+  ctx.textAlign = "right";
+  var pulse = urgent ? 1 + Math.sin(performance.now()/130)*0.07 : 1;
+  ctx.save();
+  ctx.translate(VW-36, 44); ctx.scale(pulse,pulse);
+  ctx.font = "800 36px 'M PLUS Rounded 1c',sans-serif";
+  ctx.fillStyle = finished ? "#93a3c7" : urgent ? "#ff4757" : "#eef2ff";
+  ctx.fillText("⏱ " + fmtTime(remain), 0, 0);
+  ctx.restore();
+
+  // チームカード
+  var n = cfg.teams, gap = 14;
+  var cardW = (AW - gap*(n-1)) / n, cardY = 78, cardH = 104;
+  var leadNow = currentLeader();
+  for(var t=0;t<n;t++){
+    var x = 36 + t*(cardW+gap), tp = teamDef(t);
+    var isLead = (t === leadNow) && !finished;
+    rr(x,cardY,cardW,cardH,18);
+    ctx.fillStyle = isLead ? "rgba(255,255,255,.13)" : "rgba(255,255,255,.06)";
+    ctx.fill();
+    ctx.lineWidth = isLead ? 6 : 3;
+    ctx.strokeStyle = tp.color; ctx.stroke();
+    var iconR = n===2 ? 24 : 17;
+    drawBallIcon(x+14+iconR, cardY+34, iconR, t);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#c7d2ee";
+    var nameText = tp.name + (n===2 ? "チーム" : "");
+    var nameSize = n===2 ? 23 : 19;
+    var nameAvail = cardW - (22+iconR*2) - (isLead && n===2 ? 76 : 10);
+    ctx.font = "700 " + nameSize + "px 'M PLUS Rounded 1c',sans-serif";
+    while(nameSize > 12 && ctx.measureText(nameText).width > nameAvail){
+      nameSize -= 1;
+      ctx.font = "700 " + nameSize + "px 'M PLUS Rounded 1c',sans-serif";
+    }
+    ctx.fillText(nameText, x+22+iconR*2, cardY+34);
+    if(isLead && n===2){
+      ctx.textAlign = "right";
+      ctx.fillStyle = tp.color;
+      ctx.font = "800 18px 'M PLUS Rounded 1c',sans-serif";
+      ctx.fillText("リード中", x+cardW-12, cardY+34);
+    }
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 " + (n===2?46:36) + "px 'M PLUS Rounded 1c',sans-serif";
+    ctx.fillText(sharePct(t).toFixed(1) + "%", x+16, cardY+76);
+    if(n === 2){
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#93a3c7";
+      ctx.font = "700 17px 'M PLUS Rounded 1c',sans-serif";
+      ctx.fillText(counts[t].toLocaleString("ja-JP") + "マス", x+cardW-12, cardY+80);
+    }
+  }
+
+  // 勢力バー(白紙ぶんは灰色)
+  var barY = 196, barH = 30, bx = 36;
+  rr(bx,barY,AW,barH,15);
+  ctx.fillStyle = "rgba(255,255,255,.08)"; ctx.fill();
+  ctx.save(); rr(bx,barY,AW,barH,15); ctx.clip();
+  var cx = bx;
+  for(var t2=0;t2<n;t2++){
+    var w = AW * share(t2);
+    if(w > 0){
+      ctx.fillStyle = teamDef(t2).color; ctx.fillRect(cx,barY,w,barH);
+      if(w > 92){
+        ctx.fillStyle = "rgba(10,16,34,.88)";
+        ctx.font = "800 19px 'M PLUS Rounded 1c',sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(teamDef(t2).name + " " + sharePct(t2).toFixed(1) + "%", cx+w/2, barY+barH/2+1);
+      }
+      cx += w;
+    }
+  }
+  if(neutralCount > 0){
+    var nw = AW * neutralCount / totalCells;
+    ctx.fillStyle = NEUTRAL.color; ctx.fillRect(cx,barY,nw,barH);
+    if(nw > 92){
+      ctx.fillStyle = "rgba(238,242,255,.9)";
+      ctx.font = "800 19px 'M PLUS Rounded 1c',sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("白紙 " + (neutralCount/totalCells*100).toFixed(1) + "%", cx+nw/2, barY+barH/2+1);
+    }
+  }
+  ctx.restore();
+
+  // アリーナ
+  ctx.save();
+  rr(AX-6,AY-6,AW+12,AH+12,24);
+  ctx.fillStyle = "#0a1122"; ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = urgent ? "rgba(255,71,87,.8)" : "rgba(147,163,199,.55)";
+  ctx.stroke();
+  rr(AX,AY,AW,AH,18); ctx.clip();
+  ctx.drawImage(tileCanvas, AX, AY);
+  ctx.translate(AX,AY);
+
+  for(var pi=0;pi<particles.length;pi++){
+    var p = particles[pi];
+    ctx.globalAlpha = Math.max(0,p.life)*0.9;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle = p.color; ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // 玉(影 → 本体)
+  for(var i=0;i<balls.length;i++){
+    var b = balls[i];
+    ctx.beginPath();
+    ctx.ellipse(b.x+3, b.y+curR*0.85, curR*0.85, curR*0.32, 0, 0, Math.PI*2);
+    ctx.fillStyle = "rgba(7,13,31,.35)"; ctx.fill();
+  }
+  for(var i2=0;i2<balls.length;i2++){
+    drawBallIcon(balls[i2].x, balls[i2].y, curR, balls[i2].t);
+  }
+
+  for(var ci=0;ci<confetti.length;ci++){
+    var cf = confetti[ci];
+    ctx.save(); ctx.translate(cf.x,cf.y); ctx.rotate(cf.rot);
+    ctx.globalAlpha = Math.max(0,Math.min(1,cf.life));
+    ctx.fillStyle = cf.color; ctx.fillRect(-cf.w/2,-cf.h/2,cf.w,cf.h);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  // トースト
+  if(toast && !finished){
+    var age = (performance.now() - toast.bornReal) / 1000;
+    if(age < 2.4){
+      var scale = age < 0.2 ? 0.7 + (age/0.2)*0.3 : 1;
+      var alpha = Math.min(1, (2.4-age)/0.45);
+      ctx.save();
+      ctx.translate(VW/2, AY+58); ctx.scale(scale,scale); ctx.globalAlpha = alpha;
+      ctx.font = "800 32px 'M PLUS Rounded 1c',sans-serif";
+      var tw = ctx.measureText(toast.text).width + 52;
+      rr(-tw/2,-34,tw,68,34);
+      ctx.fillStyle = "rgba(10,16,34,.9)"; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = toast.color; ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.textAlign = "center";
+      ctx.fillText(toast.text, 0, 2);
+      ctx.restore();
+    }
+  }
+
+  // 決着オーバーレイ
+  if(finished && winner >= 0){
+    ctx.save();
+    ctx.fillStyle = "rgba(7,13,31,.48)";
+    rr(AX-6,AY-6,AW+12,AH+12,24); ctx.fill();
+    ctx.translate(VW/2, AY+AH/2-30);
+    ctx.textAlign = "center";
+    if(isDraw){
+      ctx.font = "800 64px 'M PLUS Rounded 1c',sans-serif";
+      ctx.lineWidth = 12; ctx.strokeStyle = "#0b1226";
+      ctx.strokeText("引き分け！", 0, -40);
+      ctx.fillStyle = "#eef2ff"; ctx.fillText("引き分け！", 0, -40);
+    }else{
+      drawBallIcon(0, -120, 62, winner);
+      var msg = teamDef(winner).name + "チームの勝ち！";
+      var msgSize = 58;
+      ctx.font = "800 " + msgSize + "px 'M PLUS Rounded 1c',sans-serif";
+      while(msgSize > 30 && ctx.measureText(msg).width > AW-24){
+        msgSize -= 2;
+        ctx.font = "800 " + msgSize + "px 'M PLUS Rounded 1c',sans-serif";
+      }
+      ctx.lineWidth = 12; ctx.strokeStyle = "#0b1226";
+      ctx.strokeText(msg, 0, 40);
+      ctx.fillStyle = teamDef(winner).color; ctx.fillText(msg, 0, 40);
+    }
+    var parts = [];
+    for(var t3=0;t3<n;t3++) parts.push(teamDef(t3).name + " " + sharePct(t3).toFixed(1) + "%");
+    var subSize = 29;
+    ctx.font = "800 " + subSize + "px 'M PLUS Rounded 1c',sans-serif";
+    while(subSize > 18 && ctx.measureText(parts.join(" ・ ")).width > AW-24){
+      subSize -= 1;
+      ctx.font = "800 " + subSize + "px 'M PLUS Rounded 1c',sans-serif";
+    }
+    ctx.lineWidth = 8; ctx.strokeStyle = "#0b1226";
+    var sub = parts.join(" ・ ");
+    ctx.strokeText(sub, 0, 102);
+    ctx.fillStyle = "#eef2ff"; ctx.fillText(sub, 0, 102);
+    ctx.font = "700 24px 'M PLUS Rounded 1c',sans-serif";
+    var sub2 = (finishReason === "paintout" ? "90%塗り切って決着" : "制限時間 " + cfg.timeLimit + "秒") +
+               " ・ 逆転" + reversals + "回";
+    ctx.lineWidth = 7;
+    ctx.strokeText(sub2, 0, 146);
+    ctx.fillStyle = "#c7d2ee"; ctx.fillText(sub2, 0, 146);
+    ctx.restore();
+  }
+
+  // 塗り面積の推移グラフ
+  var gy0 = 1036;
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#93a3c7";
+  ctx.font = "700 20px 'M PLUS Rounded 1c',sans-serif";
+  ctx.fillText("塗り面積の推移", 36, gy0);
+  ctx.textAlign = "right";
+  ctx.fillText("逆転 " + reversals + "回", VW-36, gy0);
+  var plotY = gy0+18, plotH = 128;
+  rr(36,plotY,AW,plotH,14);
+  ctx.fillStyle = "rgba(255,255,255,.05)"; ctx.fill();
+  ctx.save(); rr(36,plotY,AW,plotH,14); ctx.clip();
+  ctx.strokeStyle = "rgba(255,255,255,.09)"; ctx.lineWidth = 1;
+  [0.25,0.5,0.75].forEach(function(f){
+    ctx.beginPath();
+    ctx.moveTo(36, plotY+plotH*f); ctx.lineTo(36+AW, plotY+plotH*f);
+    ctx.stroke();
+  });
+  ctx.strokeStyle = "rgba(255,255,255,.35)";
+  ctx.setLineDash([6,6]);
+  ctx.beginPath();
+  ctx.moveTo(36, plotY+plotH/2); ctx.lineTo(36+AW, plotY+plotH/2);
+  ctx.stroke(); ctx.setLineDash([]);
+  if(shareHistory.length >= 2){
+    for(var t4=0;t4<n;t4++){
+      ctx.beginPath();
+      for(var hi=0;hi<shareHistory.length;hi++){
+        var hx = 36 + AW * Math.min(1, shareHistory[hi].t / cfg.timeLimit);
+        var hy = plotY + plotH - shareHistory[hi].s[t4]*plotH;
+        if(hi === 0) ctx.moveTo(hx,hy); else ctx.lineTo(hx,hy);
+      }
+      ctx.lineWidth = 4; ctx.lineJoin = "round";
+      ctx.strokeStyle = teamDef(t4).color; ctx.stroke();
+    }
+  }
+  ctx.restore();
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#5b6a8c";
+  ctx.font = "700 16px 'M PLUS Rounded 1c',sans-serif";
+  ctx.fillText("50%", 42, plotY+plotH/2-14);
+
+  // フッター
+  ctx.font = "700 19px 'M PLUS Rounded 1c',sans-serif";
+  ctx.fillStyle = "#5b6a8c"; ctx.textAlign = "left";
+  ctx.fillText("seed " + cfg.seed, 36, VH-28);
+  ctx.textAlign = "right";
+  ctx.fillText(cfg.teams + "チーム ・ 玉" + (cfg.balls*cfg.teams) + "個 ・ " + cfg.timeLimit + "秒", VW-36, VH-28);
+}
+
+/* ============ メインループ ============ */
+var lastTs = 0, acc = 0, statusTick = 0;
+function frame(ts){
+  requestAnimationFrame(frame);
+  if(!lastTs) lastTs = ts;
+  var realDt = Math.min(0.1, (ts-lastTs)/1000); lastTs = ts;
+  if(playing){
+    acc += realDt * cfg.rate;
+    var h = 1/120, steps = 0;
+    while(acc >= h && steps < 64){ step(h); acc -= h; steps++; }
+    if(steps >= 64) acc = 0;
+  }
+  draw();
+  statusTick += realDt;
+  if(statusTick > 0.4){ statusTick = 0; updateStatus(); }
+}
+
+/* ============ UI ============ */
+var statusEl = document.getElementById("status");
+function updateStatus(){
+  var parts = [];
+  for(var t=0;t<cfg.teams;t++) parts.push(teamDef(t).name + " " + sharePct(t).toFixed(1) + "%");
+  if(finished){
+    statusEl.textContent = isDraw ? "引き分け！ " + parts.join("　") :
+      teamDef(winner).name + "チームの勝ち！ " + parts.join("　") + "・逆転" + reversals + "回";
+  }else{
+    statusEl.textContent = "⏱ のこり" + fmtTime(cfg.timeLimit-elapsed) + "　" + parts.join("　");
+  }
+}
+var btnPlay = document.getElementById("btnPlay");
+function syncPlayBtn(){
+  btnPlay.textContent = finished ? "↺ もう一度" : (playing ? "⏸ 一時停止" : "▶ 再生");
+}
+btnPlay.addEventListener("click", function(){
+  if(finished){ reset(cfg.seed); return; }
+  playing = !playing; syncPlayBtn();
+});
+document.getElementById("btnRestart").addEventListener("click", function(){ reset(cfg.seed); });
+document.getElementById("btnNewSeed").addEventListener("click", function(){
+  reset((Math.random()*90000000+10000000)|0);
+});
+document.getElementById("btnSeedApply").addEventListener("click", function(){
+  var v = parseInt(document.getElementById("seed").value, 10);
+  if(isFinite(v)) reset(v);
+});
+
+function seg(id, fn){
+  var box = document.getElementById(id);
+  box.addEventListener("click", function(e){
+    var b = e.target.closest("button"); if(!b) return;
+    box.querySelectorAll("button").forEach(function(x){
+      x.setAttribute("aria-pressed", x===b ? "true" : "false");
+    });
+    fn(b.dataset.v);
+  });
+}
+function setSeg(id, value){
+  document.getElementById(id).querySelectorAll("button").forEach(function(x){
+    x.setAttribute("aria-pressed", x.dataset.v === String(value) ? "true" : "false");
+  });
+}
+seg("segTeams", function(v){ cfg.teams = parseInt(v,10); reset(cfg.seed); });
+seg("segPalette", function(v){
+  cfg.palette = v; buildShadeTable(); repaintAllTiles(); updateStatus();
+});
+seg("segCols", function(v){ cfg.cols = parseInt(v,10); reset(cfg.seed); });
+seg("segInit", function(v){ cfg.init = v; reset(cfg.seed); });
+seg("segTime", function(v){ cfg.timeLimit = parseInt(v,10); reset(cfg.seed); });
+seg("segAccel", function(v){ cfg.accel = v; });
+seg("segRate", function(v){ cfg.rate = parseFloat(v); });
+
+var restartTimer = null;
+function scheduleReset(){
+  clearTimeout(restartTimer);
+  restartTimer = setTimeout(function(){ reset(cfg.seed); }, 350);
+}
+var ballsEl = document.getElementById("balls"), ballsVal = document.getElementById("ballsVal");
+ballsEl.addEventListener("input", function(){
+  cfg.balls = parseInt(ballsEl.value,10);
+  ballsVal.textContent = cfg.balls + "個";
+  scheduleReset();
+});
+var speedEl = document.getElementById("speed"), speedVal = document.getElementById("speedVal");
+function syncSpeed(){
+  cfg.speed = parseInt(speedEl.value,10);
+  speedVal.textContent = cfg.speed<380 ? "ゆっくり" : cfg.speed<580 ? "標準" : cfg.speed<690 ? "速い" : "爆速";
+}
+speedEl.addEventListener("input", syncSpeed);
+var sizeEl = document.getElementById("ballSize"), sizeVal = document.getElementById("ballSizeVal");
+function syncSize(){
+  cfg.ballR = parseInt(sizeEl.value,10);
+  sizeVal.textContent = cfg.ballR<16 ? "小さめ" : cfg.ballR<22 ? "ふつう" : cfg.ballR<27 ? "大きめ" : "特大";
+}
+sizeEl.addEventListener("input", syncSize);
+
+document.getElementById("collide").addEventListener("change", function(e){
+  cfg.collide = e.target.checked;
+});
+document.getElementById("handicap").addEventListener("change", function(e){
+  cfg.handicap = e.target.checked;
+});
+
+/* プリセット */
+var PRESETS = {
+  standard: { teams:2, palette:"standard", balls:1, speed:500, ballR:19, cols:54, init:"split",  timeLimit:60,  accel:"gentle" },
+  brawl:    { teams:4, palette:"standard", balls:2, speed:520, ballR:17, cols:54, init:"split",  timeLimit:90,  accel:"gentle" },
+  blank:    { teams:2, palette:"standard", balls:2, speed:500, ballR:20, cols:54, init:"blank",  timeLimit:60,  accel:"gentle" },
+  speed:    { teams:2, palette:"neon",     balls:1, speed:640, ballR:20, cols:36, init:"split",  timeLimit:30,  accel:"fierce" },
+  slow:     { teams:3, palette:"candy",    balls:1, speed:440, ballR:18, cols:72, init:"split",  timeLimit:120, accel:"gentle" }
+};
+function syncAllUI(){
+  setSeg("segTeams", cfg.teams);
+  setSeg("segPalette", cfg.palette);
+  setSeg("segCols", cfg.cols);
+  setSeg("segInit", cfg.init);
+  setSeg("segTime", cfg.timeLimit);
+  setSeg("segAccel", cfg.accel);
+  setSeg("segRate", cfg.rate);
+  ballsEl.value = cfg.balls; ballsVal.textContent = cfg.balls + "個";
+  speedEl.value = cfg.speed; syncSpeed();
+  sizeEl.value = cfg.ballR; syncSize();
+  document.getElementById("collide").checked = cfg.collide;
+  document.getElementById("handicap").checked = cfg.handicap;
+}
+document.getElementById("presets").addEventListener("click", function(e){
+  var b = e.target.closest("button"); if(!b) return;
+  var p = PRESETS[b.dataset.p]; if(!p) return;
+  Object.keys(p).forEach(function(k){ cfg[k] = p[k]; });
+  syncAllUI();
+  reset(cfg.seed);
+});
+
+/* ============ 録画・保存 ============ */
+var recording = false, recorder = null, recChunks = [], recUrl = null;
+var btnRec = document.getElementById("btnRec"), recNote = document.getElementById("recNote");
+function pickMime(){
+  if(typeof MediaRecorder === "undefined") return null;
+  var cands = ["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"];
+  for(var i=0;i<cands.length;i++) if(MediaRecorder.isTypeSupported(cands[i])) return cands[i];
+  return null;
+}
+function startRecording(){
+  var mime = pickMime();
+  if(!mime || !canvas.captureStream){
+    recNote.textContent = "このブラウザでは録画できません。画像保存をお使いください。";
+    return;
+  }
+  reset(cfg.seed);
+  recChunks = [];
+  var stream = canvas.captureStream(30);
+  recorder = new MediaRecorder(stream, { mimeType:mime, videoBitsPerSecond:8000000 });
+  recorder.ondataavailable = function(e){ if(e.data.size) recChunks.push(e.data); };
+  recorder.onstop = function(){
+    recording = false;
+    btnRec.textContent = "● 録画しながら最初から";
+    btnRec.classList.remove("recording");
+    if(recUrl) URL.revokeObjectURL(recUrl);
+    var blob = new Blob(recChunks, { type:"video/webm" });
+    recUrl = URL.createObjectURL(blob);
+    document.getElementById("recPreview").src = recUrl;
+    var link = document.getElementById("recLink");
+    link.href = recUrl;
+    link.download = "jintori-paint-seed" + cfg.seed + ".webm";
+    document.getElementById("dlBox").classList.add("show");
+    recNote.textContent = "録画できました（" + (blob.size/1024/1024).toFixed(1) + "MB）。";
+  };
+  recorder.start(250);
+  recording = true;
+  btnRec.textContent = "■ 録画を止める";
+  btnRec.classList.add("recording");
+  recNote.textContent = "録画中です。決着後に自動で止まります。";
+}
+function stopRecording(){
+  if(recorder && recorder.state !== "inactive") recorder.stop();
+}
+btnRec.addEventListener("click", function(){
+  if(recording) stopRecording(); else startRecording();
+});
+document.getElementById("btnPng").addEventListener("click", function(){
+  draw();
+  canvas.toBlob(function(blob){
+    if(!blob) return;
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = "jintori-paint-seed" + cfg.seed + ".png";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+  }, "image/png");
+});
+
+/* ============ 起動 ============ */
+syncAllUI();
+reset(cfg.seed);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
