@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>合体進化メーカー | つい見ちゃう動画シミュレーター</title>
+<style>
+button{min-height:2.75rem}
+*{box-sizing:border-box}
+:root{--bg:#e9e7df;--panel:#f6f4ec;--surface2:#e0dccf;--ink:#191919;--muted:#4d4d4d;--line:#191919}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;line-height:1.65}
+.wrap{max-width:640px;margin:0 auto;padding:18px 16px 56px}
+a.back{color:var(--ink);font-weight:700;text-decoration:none}
+h1{font-size:1.6rem;margin:10px 0 6px;text-align:left}
+.lead{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+.stagebox{background:#0b1220;border:2px solid #191919;padding:0}
+canvas{display:block;width:100%;height:auto}
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+button{border:2px solid #191919;background:var(--panel);color:var(--ink);font-weight:700;padding:10px 16px;cursor:pointer;font-size:1rem}
+button.recording{background:#c93a3a;color:#fff}
+.panel{background:var(--panel);border:2px solid #191919;padding:16px;margin:14px 0}
+.panel h2{font-size:1.05rem;margin:0 0 10px}
+.row{display:flex;align-items:center;gap:12px;margin:10px 0}
+.row label{flex:0 0 8.5em;font-weight:700;font-size:.92rem}
+.row output{flex:0 0 4.5em;text-align:right;font-weight:700}
+input[type=range]{flex:1}
+input[type=number]{width:7em;padding:8px;border:2px solid #191919;background:#fff;color:#191919}
+.rec-note{color:var(--muted);font-size:.9rem}
+#dlBox{display:none;margin:12px 0}
+#dlBox.show{display:block}
+#recPreview{width:100%;max-height:480px;background:#000}
+#recLink{display:inline-block;margin-top:8px;font-weight:800;color:var(--ink)}
+.howto{color:var(--muted);font-size:.92rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<a class="back" href="../">← 一覧へ戻る</a>
+<h1>合体進化メーカー</h1>
+<p class="lead">小さな玉が落ちてきて、同じ大きさ同士が触れると合体して一段大きくなります。小から中、大、特大へ進化していく様子を録画できます。</p>
+<div class="stagebox"><canvas id="cv" width="540" height="960" aria-label="合体進化のステージ" role="img"></canvas></div>
+<div class="controls">
+<button id="btnPlay" type="button">▶ 再生</button>
+<button id="btnRestart" type="button">↺ 最初から</button>
+<button id="btnRec" type="button">● 録画しながら最初から</button>
+<button id="btnPng" type="button">画像を保存</button>
+</div>
+<p class="rec-note" id="recNote">録画はステージだけです。効果音も入ります。</p>
+<div id="dlBox">
+<video id="recPreview" controls playsinline></video>
+<a id="recLink" href="#">動画をダウンロード</a>
+</div>
+<div class="panel">
+<h2>設定</h2>
+<div class="row"><label for="rngInterval">落下の間隔</label><input type="range" id="rngInterval" min="25" max="140" step="5" value="55"><output id="outInterval">0.55秒</output></div>
+<div class="row"><label for="rngSpeed">速さ</label><input type="range" id="rngSpeed" min="50" max="200" step="10" value="100"><output id="outSpeed">1.0倍</output></div>
+<div class="row"><label for="rngSize">玉の大きさ</label><input type="range" id="rngSize" min="80" max="125" step="5" value="100"><output id="outSize">標準</output></div>
+<div class="row"><label for="inpSeed">シード</label><input type="number" id="inpSeed" value="1"><button id="btnSeed" type="button">このシードで</button></div>
+<div class="row"><label for="chkSound">効果音</label><input type="checkbox" id="chkSound" checked><span class="howto">録画にも入ります。</span></div>
+</div>
+<div class="panel">
+<h2>進化の順番</h2>
+<p class="howto">小 → 中 → 大 → 特大 → 超特大 → 極大。同じ大きさの玉同士が触れると合体します。極大が生まれると完成です。</p>
+</div>
+</div>
+<script>
+"use strict";
+var canvas=document.getElementById("cv"), ctx=canvas.getContext("2d");
+var W=540,H=960;
+var CX=270,CY=580,CR=238;           // flask circle
+var NECK=36;                        // neck half width
+var TIERS=[
+ {name:"小",  r:17, color:"#7dd3fc", ink:"#082f49"},
+ {name:"中",  r:25, color:"#6ee7b7", ink:"#052e22"},
+ {name:"大",  r:36, color:"#fde68a", ink:"#451a03"},
+ {name:"特大",r:51, color:"#fda4af", ink:"#4c0519"},
+ {name:"超特大",r:71,color:"#c4b5fd", ink:"#2e1065"},
+ {name:"極大",r:98, color:"#fbbf24", ink:"#451a03"}
+];
+var cfg={seed:1,interval:0.55,speed:1,size:1,sound:true};
+var balls=[],particles=[],floaters=[];
+var playing=false,finished=false,elapsed=0,spawnT=0,dropCount=0,mergeCount=0,finishT=0;
+var rngState=1;
+function rnd(){ rngState=(rngState*1664525+1013904223)>>>0; return rngState/4294967296; }
+function radius(t){ return TIERS[t].r*cfg.size; }
+
+function reset(seed){
+  rngState=(seed*2654435761)>>>0 || 1;
+  balls=[];particles=[];floaters=[];
+  elapsed=0;spawnT=0.4;dropCount=0;mergeCount=0;finished=false;finishT=0;
+  draw();
+}
+function spawn(){
+  var t=(dropCount>24 && rnd()<0.18)?1:0;
+  balls.push({x:CX+(rnd()-0.5)*24,y:150,vx:(rnd()-0.5)*30,vy:40,t:t,age:0,pop:0});
+  dropCount++;
+}
+function burst(x,y,color,n,power){
+  for(var i=0;i<n;i++){
+    var a=rnd()*Math.PI*2, sp=(40+rnd()*160)*power;
+    particles.push({x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-40,life:1,r:2+rnd()*3.5,color:color});
+  }
+}
+function step(dt){
+  elapsed+=dt;
+  if(!finished){
+    spawnT-=dt;
+    if(spawnT<=0){ spawn(); spawnT=cfg.interval*(0.8+rnd()*0.4); }
+  } else {
+    finishT+=dt;
+    if(finishT>2.2 && recording) stopRecording();
+  }
+  var g=1500, i, j, b;
+  for(i=0;i<balls.length;i++){
+    b=balls[i]; b.age+=dt; if(b.pop>0)b.pop=Math.max(0,b.pop-dt*3);
+    b.vy+=g*dt;
+    b.x+=b.vx*dt; b.y+=b.vy*dt;
+    var r=radius(b.t);
+    // neck walls while above the flask mouth
+    if(b.y<CY-CR+30){
+      if(b.x<CX-NECK+r){ b.x=CX-NECK+r; b.vx=Math.abs(b.vx)*0.4; }
+      if(b.x>CX+NECK-r){ b.x=CX+NECK-r; b.vx=-Math.abs(b.vx)*0.4; }
+    }
+    // flask circle wall (open at the neck)
+    var dx=b.x-CX, dy=b.y-CY, d=Math.sqrt(dx*dx+dy*dy);
+    var inNeck=(Math.abs(dx)<NECK && dy<0);
+    if(d>CR-r && !inNeck){
+      var nx=dx/d, ny=dy/d;
+      b.x=CX+nx*(CR-r); b.y=CY+ny*(CR-r);
+      var vn=b.vx*nx+b.vy*ny;
+      if(vn>0){
+        b.vx-=1.35*vn*nx; b.vy-=1.35*vn*ny;
+        b.vx*=0.92; b.vy*=0.92;
+        if(vn>260) tickSound(Math.min(1,vn/700));
+      }
+    }
+    if(b.y<70+r){ b.y=70+r; b.vy=Math.abs(b.vy)*0.3; }
+  }
+  // ball-ball collision + merge
+  var merged={};
+  for(i=0;i<balls.length;i++){
+    if(merged[i]) continue;
+    for(j=i+1;j<balls.length;j++){
+      if(merged[j]) continue;
+      var a=balls[i], c=balls[j];
+      var ddx=c.x-a.x, ddy=c.y-a.y;
+      var rr=radius(a.t)+radius(c.t);
+      var dd=ddx*ddx+ddy*ddy;
+      if(dd>=rr*rr || dd===0) continue;
+      var dist=Math.sqrt(dd), ux=ddx/dist, uy=ddy/dist;
+      if(a.t===c.t && a.t<TIERS.length-1 && a.age>0.12 && c.age>0.12){
+        merged[i]=merged[j]=true;
+        var nt=a.t+1;
+        var nb={x:(a.x+c.x)/2,y:(a.y+c.y)/2,
+                vx:(a.vx+c.vx)/2,vy:(a.vy+c.vy)/2-60,t:nt,age:0,pop:1};
+        balls.push(nb);
+        mergeCount++;
+        burst(nb.x,nb.y,TIERS[nt].color,10+nt*5,0.7+nt*0.22);
+        floaters.push({x:nb.x,y:nb.y-radius(nt)-8,text:TIERS[nt].name+"！",life:1,color:TIERS[nt].color,size:20+nt*5});
+        mergeSound(nt);
+        if(nt===TIERS.length-1 && !finished){
+          finished=true; finishT=0;
+          burst(nb.x,nb.y,"#fbbf24",90,1.8);
+          burst(nb.x,nb.y,"#ffffff",50,1.3);
+          fanfare();
+        }
+        break;
+      }
+      // separate + soft bounce
+      var overlap=(rr-dist)/2;
+      a.x-=ux*overlap; a.y-=uy*overlap;
+      c.x+=ux*overlap; c.y+=uy*overlap;
+      var rvx=c.vx-a.vx, rvy=c.vy-a.vy;
+      var rel=rvx*ux+rvy*uy;
+      if(rel<0){
+        var imp=-rel*0.42;
+        a.vx-=imp*ux; a.vy-=imp*uy;
+        c.vx+=imp*ux; c.vy+=imp*uy;
+        if(rel<-320) tickSound(Math.min(1,-rel/800));
+      }
+    }
+  }
+  if(Object.keys(merged).length){
+    balls=balls.filter(function(_,idx){ return !merged[idx]; });
+  }
+  for(i=particles.length-1;i>=0;i--){
+    var p=particles[i];
+    p.life-=dt*1.4; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=500*dt;
+    if(p.life<=0) particles.splice(i,1);
+  }
+  for(i=floaters.length-1;i>=0;i--){
+    var f=floaters[i]; f.life-=dt*0.9; f.y-=34*dt;
+    if(f.life<=0) floaters.splice(i,1);
+  }
+}
+function draw(){
+  ctx.fillStyle="#0b1220"; ctx.fillRect(0,0,W,H);
+  // title / counters
+  ctx.fillStyle="#e2e8f0"; ctx.textAlign="center";
+  ctx.font="700 30px sans-serif";
+  ctx.fillText("合体進化",CX,56);
+  ctx.font="500 19px sans-serif"; ctx.fillStyle="#94a3b8";
+  ctx.fillText("落とした玉 "+dropCount+"　合体 "+mergeCount+"回",CX,88);
+  // evolution ladder
+  var lx=44;
+  ctx.textAlign="center";
+  for(var t=0;t<TIERS.length;t++){
+    var lr=13+t*2.2;
+    ctx.beginPath(); ctx.arc(lx,140,lr,0,Math.PI*2);
+    ctx.fillStyle=TIERS[t].color; ctx.fill();
+    ctx.fillStyle=TIERS[t].ink; ctx.font="700 "+(lr*0.95)+"px sans-serif";
+    ctx.fillText(TIERS[t].name[0],lx,140+lr*0.36);
+    if(t<TIERS.length-1){ ctx.fillStyle="#64748b"; ctx.font="700 15px sans-serif"; ctx.fillText("›",lx+lr+11,146); }
+    lx+=lr*2+22;
+  }
+  // flask
+  ctx.save();
+  ctx.shadowColor="#38bdf8"; ctx.shadowBlur=18;
+  ctx.strokeStyle="#7dd3fc"; ctx.lineWidth=5;
+  ctx.beginPath();
+  var mouthA=Math.asin(NECK/CR);
+  ctx.arc(CX,CY,CR,-Math.PI/2+mouthA,Math.PI*1.5-mouthA);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(CX-NECK,120); ctx.lineTo(CX-NECK,CY-Math.sqrt(CR*CR-NECK*NECK));
+  ctx.moveTo(CX+NECK,120); ctx.lineTo(CX+NECK,CY-Math.sqrt(CR*CR-NECK*NECK));
+  ctx.stroke();
+  ctx.restore();
+  // balls
+  for(var i=0;i<balls.length;i++){
+    var b=balls[i], r=radius(b.t)*(1+b.pop*0.18);
+    var grad=ctx.createRadialGradient(b.x-r*0.35,b.y-r*0.4,r*0.15,b.x,b.y,r);
+    grad.addColorStop(0,"#ffffff");
+    grad.addColorStop(0.35,TIERS[b.t].color);
+    grad.addColorStop(1,TIERS[b.t].color);
+    ctx.beginPath(); ctx.arc(b.x,b.y,r,0,Math.PI*2);
+    ctx.fillStyle=grad; ctx.fill();
+    ctx.strokeStyle="rgba(255,255,255,0.55)"; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle=TIERS[b.t].ink; ctx.textAlign="center";
+    ctx.font="800 "+Math.max(13,r*0.62)+"px sans-serif";
+    ctx.fillText(TIERS[b.t].name,b.x,b.y+r*0.22);
+  }
+  for(var k=0;k<particles.length;k++){
+    var p=particles[k];
+    ctx.globalAlpha=Math.max(0,p.life);
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle=p.color; ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  for(var m=0;m<floaters.length;m++){
+    var f=floaters[m];
+    ctx.globalAlpha=Math.max(0,f.life);
+    ctx.fillStyle=f.color; ctx.textAlign="center";
+    ctx.font="800 "+f.size+"px sans-serif";
+    ctx.fillText(f.text,f.x,f.y);
+  }
+  ctx.globalAlpha=1;
+  if(finished){
+    ctx.fillStyle="#fbbf24"; ctx.textAlign="center";
+    ctx.font="800 44px sans-serif";
+    ctx.fillText("極大 完成！",CX,905);
+  }
+}
+/* ---------- 効果音 ---------- */
+var audioCtx=null, recDest=null, recDelay=null, tickCount=0;
+function ensureAudio(){
+  if(!audioCtx){
+    try{
+      audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      recDest=audioCtx.createMediaStreamDestination();
+      recDelay=audioCtx.createDelay(1); recDelay.delayTime.value=0.1; recDelay.connect(recDest);
+      var _so=audioCtx.createOscillator(),_sg=audioCtx.createGain(); _sg.gain.value=0; _so.connect(_sg); _sg.connect(recDelay); _so.start();
+    }catch(e){}
+  }
+  if(audioCtx&&audioCtx.state==="suspended") audioCtx.resume();
+}
+function tone(freq,dur,vol,type,when){
+  if(!cfg.sound||!audioCtx) return;
+  try{
+    var t=audioCtx.currentTime+(when||0);
+    var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type||"sine"; o.frequency.value=freq;
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(vol,t+0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    if(recDelay) g.connect(recDelay);
+    o.start(t); o.stop(t+dur+0.05);
+  }catch(e){}
+}
+var SCALE=[523.25,587.33,659.25,783.99,880.00,1046.50];
+function mergeSound(tier){
+  tone(SCALE[tier],0.5,0.16,"sine",0);
+  tone(SCALE[tier]*2,0.35,0.05,"sine",0.02);
+  tone(SCALE[tier]*1.5,0.4,0.06,"triangle",0.05);
+}
+function tickSound(v){
+  if((tickCount++%3)!==0) return;
+  tone(300+Math.random()*160,0.07,0.02+v*0.03,"triangle",0);
+}
+function fanfare(){
+  for(var i=0;i<SCALE.length;i++) tone(SCALE[i],0.7,0.15,"sine",i*0.11);
+  tone(1567.98,1.0,0.12,"sine",0.7);
+}
+/* ---------- 再生 ---------- */
+var lastTs=0;
+function frame(ts){
+  requestAnimationFrame(frame);
+  if(!lastTs) lastTs=ts;
+  var dt=Math.min(0.033,(ts-lastTs)/1000)*cfg.speed;
+  lastTs=ts;
+  if(playing){
+    var sub=3;
+    for(var s=0;s<sub;s++) step(dt/sub);
+  }
+  draw();
+}
+var btnPlay=document.getElementById("btnPlay");
+function syncPlayBtn(){ btnPlay.textContent=playing?"⏸ 一時停止":"▶ 再生"; }
+btnPlay.addEventListener("click",function(){ ensureAudio(); playing=!playing; syncPlayBtn(); });
+document.getElementById("btnRestart").addEventListener("click",function(){
+  ensureAudio(); reset(cfg.seed); playing=true; syncPlayBtn();
+});
+/* ---------- 設定 ---------- */
+function bindRange(id,out,fmt,apply){
+  var el=document.getElementById(id);
+  el.addEventListener("input",function(){
+    var v=parseFloat(el.value); apply(v);
+    document.getElementById(out).textContent=fmt(v);
+  });
+}
+bindRange("rngInterval","outInterval",function(v){return (v/100).toFixed(2)+"秒";},function(v){cfg.interval=v/100;});
+bindRange("rngSpeed","outSpeed",function(v){return (v/100).toFixed(1)+"倍";},function(v){cfg.speed=v/100;});
+bindRange("rngSize","outSize",function(v){return v===100?"標準":v+"%";},function(v){cfg.size=v/100;});
+document.getElementById("btnSeed").addEventListener("click",function(){
+  var v=parseInt(document.getElementById("inpSeed").value,10);
+  cfg.seed=isNaN(v)?1:v;
+  ensureAudio(); reset(cfg.seed); playing=true; syncPlayBtn();
+});
+document.getElementById("chkSound").addEventListener("change",function(){ cfg.sound=this.checked; });
+/* ---------- 録画 ---------- */
+var recorder=null,recChunks=[],recUrl=null,recording=false;
+var btnRec=document.getElementById("btnRec"), recNote=document.getElementById("recNote");
+function pickMime(){
+  if(typeof MediaRecorder==="undefined") return null;
+  var cands=["video/mp4;codecs=avc1.640028,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
+  for(var i=0;i<cands.length;i++) if(MediaRecorder.isTypeSupported(cands[i])) return cands[i];
+  return null;
+}
+function startRecording(){
+  var mime=pickMime();
+  if(!mime || !canvas.captureStream){
+    recNote.textContent="このブラウザでは録画できません。画像保存をご利用ください。";
+    return;
+  }
+  reset(cfg.seed);
+  playing=true; syncPlayBtn();
+  recChunks=[];
+  ensureAudio();
+  var stream=canvas.captureStream(30);
+  if(recDest) recDest.stream.getAudioTracks().forEach(function(tr){stream.addTrack(tr);});
+  recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8000000});
+  recorder.ondataavailable=function(e){ if(e.data.size) recChunks.push(e.data); };
+  recorder.onstop=function(){
+    recording=false;
+    btnRec.textContent="● 録画しながら最初から";
+    btnRec.classList.remove("recording");
+    if(recUrl) URL.revokeObjectURL(recUrl);
+    var blob=new Blob(recChunks,{type:mime.split(";")[0]});
+    recUrl=URL.createObjectURL(blob);
+    document.getElementById("recPreview").src=recUrl;
+    var link=document.getElementById("recLink");
+    link.href=recUrl;
+    link.download="merge-evolution-seed"+cfg.seed+(mime.indexOf("mp4")>=0?".mp4":".webm");
+    document.getElementById("dlBox").classList.add("show");
+    recNote.textContent="録画できました（"+(blob.size/1024/1024).toFixed(1)+"MB）。";
+  };
+  recorder.start(250);
+  recording=true;
+  btnRec.textContent="■ 録画を止める";
+  btnRec.classList.add("recording");
+  recNote.textContent="録画中です。極大ができたら自動で止まります。";
+}
+function stopRecording(){
+  if(recorder && recorder.state!=="inactive") recorder.stop();
+}
+btnRec.addEventListener("click",function(){
+  if(recording) stopRecording(); else startRecording();
+});
+document.getElementById("btnPng").addEventListener("click",function(){
+  draw();
+  canvas.toBlob(function(blob){
+    if(!blob) return;
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement("a");
+    a.href=url; a.download="merge-evolution-seed"+cfg.seed+".png";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); },4000);
+  },"image/png");
+});
+reset(cfg.seed);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

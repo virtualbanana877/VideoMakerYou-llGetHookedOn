@@ -75,6 +75,7 @@
       .btn-paint{ background:var(--pink); }
       .btn-battle{ background:#c93a3a; }
       .btn-music{ background:#a86e0a; }
+      .btn-merge{ background:#0e7a5f; }
 
       /* ---------- how it works ---------- */
       .how{ margin-top:44px; background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:24px; }
@@ -262,6 +263,23 @@ hr{border:none!important; border-top:2px solid #191919!important;}
                 <li>ガラス玉</li><li>衝突で発音</li><li>曲・速さ・音色</li><li>ループ再生</li>
               </ul>
               <a class="btn btn-music" href="./music-ball/">音楽ボールを開く <span class="arrow" aria-hidden="true">→</span></a>
+            </div>
+          </article>
+
+          <!-- 合体進化 -->
+          <article class="card">
+            <div class="stage">
+              <span class="badge">合体して進化</span>
+              <canvas id="cv-merge" width="360" height="440" aria-label="合体進化のプレビュー：丸い容器の中で同じ大きさの玉同士が合体して大きくなっていく様子" role="img"></canvas>
+            </div>
+            <div class="card-body">
+              <h2>合体進化メーカー</h2>
+              <p class="hook">同じ玉同士が触れると合体。小から極大へ。</p>
+              <p class="desc">小さな玉が落ちてきて、同じ大きさ同士で合体して一段大きくなります。合体のたびに音が鳴ります。</p>
+              <ul class="tags">
+                <li>合体進化</li><li>小→極大</li><li>心地よい音</li><li>丸い容器</li>
+              </ul>
+              <a class="btn btn-merge" href="./merge-evolution/">合体進化を開く <span class="arrow" aria-hidden="true">→</span></a>
             </div>
           </article>
         </div>
@@ -1478,6 +1496,106 @@ hr{border:none!important; border-top:2px solid #191919!important;}
             draw();
           }
           for(var s=0;s<38;s++) step();
+          draw();
+          if(!reduced){ setInterval(step, 33); }
+        })();
+
+        /* ---------- 合体進化 プレビュー ---------- */
+        (function(){
+          var cv = document.getElementById('cv-merge'); if(!cv) return;
+          var ctx = cv.getContext('2d'); var W = cv.width, H = cv.height;
+          var rand = rng(777);
+          var CX=180, CY=268, CR=150, NECK=24;
+          var TIERS=[
+            {name:'小',r:11,color:'#7dd3fc',ink:'#082f49'},
+            {name:'中',r:16,color:'#6ee7b7',ink:'#052e22'},
+            {name:'大',r:23,color:'#fde68a',ink:'#451a03'},
+            {name:'特大',r:33,color:'#fda4af',ink:'#4c0519'},
+            {name:'超特大',r:46,color:'#c4b5fd',ink:'#2e1065'},
+            {name:'極大',r:63,color:'#fbbf24',ink:'#451a03'}
+          ];
+          var balls=[], parts=[], frame=0;
+          function spawn(){
+            balls.push({x:CX+(rand()-0.5)*16,y:70,vx:(rand()-0.5)*0.6,vy:1,t:(balls.length>18&&rand()<0.18)?1:0,age:0});
+          }
+          function step(){
+            frame++;
+            if(frame%26===0 && balls.length<46) spawn();
+            var i,j,b;
+            for(i=0;i<balls.length;i++){
+              b=balls[i]; b.age++; b.vy+=0.14; b.x+=b.vx; b.y+=b.vy;
+              var r=TIERS[b.t].r;
+              if(b.y<CY-CR+20){
+                if(b.x<CX-NECK+r){b.x=CX-NECK+r;b.vx=Math.abs(b.vx)*0.4;}
+                if(b.x>CX+NECK-r){b.x=CX+NECK-r;b.vx=-Math.abs(b.vx)*0.4;}
+              }
+              var dx=b.x-CX, dy=b.y-CY, d=Math.sqrt(dx*dx+dy*dy);
+              if(d>CR-r && !(Math.abs(dx)<NECK&&dy<0)){
+                var nx=dx/d, ny=dy/d;
+                b.x=CX+nx*(CR-r); b.y=CY+ny*(CR-r);
+                var vn=b.vx*nx+b.vy*ny;
+                if(vn>0){ b.vx-=1.35*vn*nx; b.vy-=1.35*vn*ny; b.vx*=0.92; b.vy*=0.92; }
+              }
+            }
+            var merged={};
+            for(i=0;i<balls.length;i++){
+              if(merged[i]) continue;
+              for(j=i+1;j<balls.length;j++){
+                if(merged[j]) continue;
+                var a=balls[i], c=balls[j];
+                var ddx=c.x-a.x, ddy=c.y-a.y, rr=TIERS[a.t].r+TIERS[c.t].r;
+                var dd=ddx*ddx+ddy*ddy;
+                if(dd>=rr*rr||dd===0) continue;
+                var dist=Math.sqrt(dd), ux=ddx/dist, uy=ddy/dist;
+                if(a.t===c.t && a.t<5 && a.age>8 && c.age>8){
+                  merged[i]=merged[j]=true;
+                  balls.push({x:(a.x+c.x)/2,y:(a.y+c.y)/2,vx:(a.vx+c.vx)/2,vy:(a.vy+c.vy)/2-0.8,t:a.t+1,age:0});
+                  for(var k=0;k<8;k++){
+                    var ang=rand()*6.283, sp=0.6+rand()*1.6;
+                    parts.push({x:(a.x+c.x)/2,y:(a.y+c.y)/2,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp-0.4,life:1,color:TIERS[a.t+1].color});
+                  }
+                  break;
+                }
+                var ov=(rr-dist)/2;
+                a.x-=ux*ov; a.y-=uy*ov; c.x+=ux*ov; c.y+=uy*ov;
+                var rel=(c.vx-a.vx)*ux+(c.vy-a.vy)*uy;
+                if(rel<0){ var imp=-rel*0.42; a.vx-=imp*ux; a.vy-=imp*uy; c.vx+=imp*ux; c.vy+=imp*uy; }
+              }
+            }
+            if(Object.keys(merged).length) balls=balls.filter(function(_,idx){return !merged[idx];});
+            if(balls.some(function(b){return b.t===5;}) && frame%300===0){ balls=[]; }
+            parts=parts.filter(function(p){ p.x+=p.vx; p.y+=p.vy; p.vy+=0.05; p.life-=0.04; return p.life>0; });
+            draw();
+          }
+          function draw(){
+            ctx.fillStyle='#0b1220'; ctx.fillRect(0,0,W,H);
+            ctx.save();
+            ctx.shadowColor='#38bdf8'; ctx.shadowBlur=12;
+            ctx.strokeStyle='#7dd3fc'; ctx.lineWidth=4;
+            var mouthA=Math.asin(NECK/CR);
+            ctx.beginPath(); ctx.arc(CX,CY,CR,-Math.PI/2+mouthA,Math.PI*1.5-mouthA); ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(CX-NECK,52); ctx.lineTo(CX-NECK,CY-Math.sqrt(CR*CR-NECK*NECK));
+            ctx.moveTo(CX+NECK,52); ctx.lineTo(CX+NECK,CY-Math.sqrt(CR*CR-NECK*NECK));
+            ctx.stroke();
+            ctx.restore();
+            balls.forEach(function(b){
+              var r=TIERS[b.t].r;
+              ctx.beginPath(); ctx.arc(b.x,b.y,r,0,7);
+              ctx.fillStyle=TIERS[b.t].color; ctx.fill();
+              ctx.strokeStyle='rgba(255,255,255,0.55)'; ctx.lineWidth=1.5; ctx.stroke();
+              ctx.fillStyle=TIERS[b.t].ink; ctx.textAlign='center';
+              ctx.font='800 '+Math.max(9,r*0.62)+'px sans-serif';
+              ctx.fillText(TIERS[b.t].name,b.x,b.y+r*0.22);
+            });
+            parts.forEach(function(p){
+              ctx.globalAlpha=Math.max(0,p.life);
+              ctx.beginPath(); ctx.arc(p.x,p.y,2.4,0,7);
+              ctx.fillStyle=p.color; ctx.fill();
+            });
+            ctx.globalAlpha=1;
+          }
+          for(var s=0;s<240;s++) step();
           draw();
           if(!reduced){ setInterval(step, 33); }
         })();
