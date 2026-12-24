@@ -33,6 +33,11 @@ input[type=number]{width:7em;padding:8px;border:2px solid #191919;background:#ff
 #recPreview{width:100%;max-height:480px;background:#000}
 #recLink{display:inline-block;margin-top:8px;font-weight:800;color:var(--ink)}
 .howto{color:var(--muted);font-size:.92rem}
+.imgrow{display:flex;align-items:center;gap:10px;margin:8px 0}
+.imgrow .tname{flex:0 0 4.5em;font-weight:700;font-size:.92rem}
+.imgrow img{width:40px;height:40px;object-fit:cover;border:2px solid #191919;background:#fff}
+.imgrow input[type=file]{flex:1;min-width:0;font-size:.85rem}
+.imgrow button{padding:6px 10px;font-size:.85rem}
 </style>
 </head>
 <body>
@@ -59,6 +64,12 @@ input[type=number]{width:7em;padding:8px;border:2px solid #191919;background:#ff
 <div class="row"><label for="rngSize">玉の大きさ</label><input type="range" id="rngSize" min="80" max="125" step="5" value="100"><output id="outSize">標準</output></div>
 <div class="row"><label for="inpSeed">シード</label><input type="number" id="inpSeed" value="1"><button id="btnSeed" type="button">このシードで</button></div>
 <div class="row"><label for="chkSound">効果音</label><input type="checkbox" id="chkSound" checked><span class="howto">録画にも入ります。</span></div>
+</div>
+<div class="panel">
+<h2>玉の画像</h2>
+<p class="howto">段階ごとに画像を選べます。丸く切り抜いて表示します。画像はこの端末の中だけで使います。</p>
+<div id="imgRows"></div>
+<div class="row"><label for="chkLabel">文字を表示</label><input type="checkbox" id="chkLabel" checked><span class="howto">小・中・大などの文字を画像の上に重ねます。</span></div>
 </div>
 <div class="panel">
 <h2>進化の順番</h2>
@@ -237,10 +248,23 @@ function draw(){
     grad.addColorStop(1,TIERS[b.t].color);
     ctx.beginPath(); ctx.arc(b.x,b.y,r,0,Math.PI*2);
     ctx.fillStyle=grad; ctx.fill();
+    if(tierImages[b.t]){
+      ctx.save();
+      ctx.beginPath(); ctx.arc(b.x,b.y,r,0,Math.PI*2); ctx.clip();
+      ctx.drawImage(tierImages[b.t],b.x-r,b.y-r,r*2,r*2);
+      ctx.restore();
+    }
+    ctx.beginPath(); ctx.arc(b.x,b.y,r,0,Math.PI*2);
     ctx.strokeStyle="rgba(255,255,255,0.55)"; ctx.lineWidth=2; ctx.stroke();
-    ctx.fillStyle=TIERS[b.t].ink; ctx.textAlign="center";
-    ctx.font="800 "+Math.max(13,r*0.62)+"px sans-serif";
-    ctx.fillText(TIERS[b.t].name,b.x,b.y+r*0.22);
+    if(showLabel){
+      ctx.fillStyle=TIERS[b.t].ink; ctx.textAlign="center";
+      ctx.font="800 "+Math.max(13,r*0.62)+"px sans-serif";
+      if(tierImages[b.t]){
+        ctx.lineWidth=4; ctx.strokeStyle="rgba(255,255,255,0.85)";
+        ctx.strokeText(TIERS[b.t].name,b.x,b.y+r*0.22);
+      }
+      ctx.fillText(TIERS[b.t].name,b.x,b.y+r*0.22);
+    }
   }
   for(var k=0;k<particles.length;k++){
     var p=particles[k];
@@ -263,6 +287,66 @@ function draw(){
     ctx.fillText("極大 完成！",CX,905);
   }
 }
+/* ---------- 玉の画像 ---------- */
+var tierImages=[null,null,null,null,null,null];
+var showLabel=true;
+function saveTierImages(){
+  try{
+    var arr=tierImages.map(function(im){ return im?im.src:null; });
+    localStorage.setItem("merge-evolution-images",JSON.stringify(arr));
+  }catch(e){}
+}
+function setTierImage(t,src){
+  if(!src){ tierImages[t]=null; saveTierImages(); draw(); return; }
+  var im=new Image();
+  im.onload=function(){ tierImages[t]=im; saveTierImages(); draw(); };
+  im.src=src;
+}
+(function buildImageRows(){
+  var box=document.getElementById("imgRows");
+  TIERS.forEach(function(tier,t){
+    var row=document.createElement("div"); row.className="imgrow";
+    var name=document.createElement("span"); name.className="tname"; name.textContent=tier.name;
+    var thumb=document.createElement("img"); thumb.alt=tier.name+"の画像";
+    thumb.style.background=tier.color;
+    var file=document.createElement("input"); file.type="file"; file.accept="image/*";
+    file.setAttribute("aria-label",tier.name+"の画像を選ぶ");
+    var clear=document.createElement("button"); clear.type="button"; clear.textContent="消す";
+    file.addEventListener("change",function(){
+      var f=file.files&&file.files[0]; if(!f) return;
+      var reader=new FileReader();
+      reader.onload=function(){
+        var im=new Image();
+        im.onload=function(){
+          var c=document.createElement("canvas");
+          var side=Math.min(256,Math.max(im.width,im.height));
+          c.width=side; c.height=side;
+          var g=c.getContext("2d");
+          var srcSide=Math.min(im.width,im.height);
+          g.drawImage(im,(im.width-srcSide)/2,(im.height-srcSide)/2,srcSide,srcSide,0,0,side,side);
+          var url=c.toDataURL("image/png");
+          thumb.src=url;
+          setTierImage(t,url);
+        };
+        im.src=reader.result;
+      };
+      reader.readAsDataURL(f);
+    });
+    clear.addEventListener("click",function(){
+      file.value=""; thumb.removeAttribute("src"); setTierImage(t,null);
+    });
+    row.appendChild(name); row.appendChild(thumb); row.appendChild(file); row.appendChild(clear);
+    box.appendChild(row);
+    tier.thumb=thumb;
+  });
+  try{
+    var saved=JSON.parse(localStorage.getItem("merge-evolution-images")||"[]");
+    saved.forEach(function(src,t){
+      if(src && TIERS[t]){ TIERS[t].thumb.src=src; setTierImage(t,src); }
+    });
+  }catch(e){}
+})();
+document.getElementById("chkLabel").addEventListener("change",function(){ showLabel=this.checked; draw(); });
 /* ---------- 効果音 ---------- */
 var audioCtx=null, recDest=null, recDelay=null, tickCount=0;
 function ensureAudio(){
